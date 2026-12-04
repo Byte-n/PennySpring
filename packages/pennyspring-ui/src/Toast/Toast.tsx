@@ -17,6 +17,7 @@ import { Icon } from '../Icon';
 import { Row } from '../Row';
 import { Text } from '../Text';
 import { useControllableValue } from '../_hooks';
+import type { OverlayRender } from '../_hooks';
 import { useOverlayEmitter } from '../_hooks/useOverlayEmitter';
 import type {
   ToastController,
@@ -267,26 +268,30 @@ export function Toast({
   return resolvePortalMount(content, mountPoint, portalContext !== null);
 }
 
+// 模块级常量：render 必须保持稳定引用，控制器的 useCallback/useMemo 才不会被反复重建。
+const renderToastOverlay: OverlayRender<ToastShowOptions> = (
+  options,
+  params,
+) => {
+  const { onCancel, ...restOptions } = options;
+
+  return resolvePortalMount(
+    <ToastBody
+      {...restOptions}
+      isOpen={params.isOpen}
+      onExited={() => {
+        onCancel?.();
+        params.onExited();
+      }}
+    />,
+    'portal',
+    true,
+  );
+};
+
 export function useToast(): ToastController {
   const activeKeyRef = React.useRef<number | null>(null);
-  const emitter = useOverlayEmitter<ToastShowOptions>({
-    render: (options, params) => {
-      const { onCancel, ...restOptions } = options;
-
-      return resolvePortalMount(
-        <ToastBody
-          {...restOptions}
-          isOpen={params.isOpen}
-          onExited={() => {
-            onCancel?.();
-            params.onExited();
-          }}
-        />,
-        'portal',
-        true,
-      );
-    },
-  });
+  const emitter = useOverlayEmitter<ToastShowOptions>(renderToastOverlay);
 
   return React.useMemo(
     () => ({

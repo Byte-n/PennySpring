@@ -3,7 +3,8 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ThemeProvider } from '@pennyspring/theme';
 import { Icon } from '../src/Icon';
-import { Notification } from '../src/Notification';
+import { Notification, useNotification } from '../src/Notification';
+import type { NotificationController } from '../src/Notification';
 import { PortalProvider } from '../src/Portal';
 import { Text } from '../src/Text';
 
@@ -214,5 +215,35 @@ describe('Notification', () => {
 
     expect(JSON.stringify(testRenderer.toJSON())).toContain('自定义说明');
     expect(JSON.stringify(testRenderer.toJSON())).not.toContain('不应出现');
+  });
+});
+
+describe('useNotification', () => {
+  it('keeps the controller stable across re-renders', () => {
+    const controllers: NotificationController[] = [];
+
+    function Probe(): null {
+      controllers.push(useNotification());
+      return null;
+    }
+
+    let testRenderer!: renderer.ReactTestRenderer;
+    act(() => {
+      testRenderer = renderer.create(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+    act(() => {
+      testRenderer.update(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+
+    expect(controllers).toHaveLength(2);
+    expect(controllers[1]).toBe(controllers[0]);
   });
 });

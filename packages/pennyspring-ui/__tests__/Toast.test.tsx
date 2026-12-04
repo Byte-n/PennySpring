@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ThemeProvider } from '@pennyspring/theme';
 import type { WithTimingConfig } from 'react-native-reanimated';
-import { Toast } from '../src/Toast';
+import { Toast, useToast } from '../src/Toast';
+import type { ToastController } from '../src/Toast';
 import { Icon } from '../src/Icon';
 import { PortalProvider } from '../src/Portal';
 
@@ -199,5 +200,35 @@ describe('Toast', () => {
     const testRenderer = renderToast({ messageText: undefined });
 
     expect(findToastContent(testRenderer)).toBeUndefined();
+  });
+});
+
+describe('useToast', () => {
+  it('keeps the controller stable across re-renders', () => {
+    const controllers: ToastController[] = [];
+
+    function Probe(): null {
+      controllers.push(useToast());
+      return null;
+    }
+
+    let testRenderer!: renderer.ReactTestRenderer;
+    act(() => {
+      testRenderer = renderer.create(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+    act(() => {
+      testRenderer.update(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+
+    expect(controllers).toHaveLength(2);
+    expect(controllers[1]).toBe(controllers[0]);
   });
 });

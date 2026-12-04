@@ -1,15 +1,13 @@
 import React from 'react';
 import { PortalContext } from '../Portal/Portal';
 
-interface OverlayOptions<TOptions extends object> {
-  render: (
-    options: TOptions,
-    params: {
-      isOpen: boolean;
-      onExited: () => void;
-    },
-  ) => React.ReactNode;
-}
+export type OverlayRender<TOptions extends object> = (
+  options: TOptions,
+  params: {
+    isOpen: boolean;
+    onExited: () => void;
+  },
+) => React.ReactNode;
 
 interface OverlayEmitter<TOptions extends object> {
   show: (options: TOptions) => number;
@@ -23,9 +21,9 @@ interface OverlayEntry<TOptions extends object> {
   mounted: boolean;
 }
 
-export function useOverlayEmitter<TOptions extends object>({
-  render,
-}: OverlayOptions<TOptions>): OverlayEmitter<TOptions> {
+export function useOverlayEmitter<TOptions extends object>(
+  render: OverlayRender<TOptions>,
+): OverlayEmitter<TOptions> {
   const portalContext = React.useContext(PortalContext);
   const entriesRef = React.useRef<Map<number, OverlayEntry<TOptions>>>(
     new Map(),
@@ -128,9 +126,12 @@ export function useOverlayEmitter<TOptions extends object>({
     };
   }, [portalContext]);
 
-  return {
-    show,
-    hide,
-    clear,
-  };
+  return React.useMemo(
+    () => ({
+      show,
+      hide,
+      clear,
+    }),
+    [show, hide, clear],
+  );
 }

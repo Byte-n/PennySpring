@@ -21,6 +21,7 @@ import { resolvePortalMount } from '../Portal/resolvePortalMount';
 import { Row } from '../Row';
 import { Text } from '../Text';
 import { useControllableValue } from '../_hooks';
+import type { OverlayRender } from '../_hooks';
 import { useOverlayEmitter } from '../_hooks/useOverlayEmitter';
 import type { AliasToken } from '@pennyspring/theme';
 import type { IconColor, IconName } from '../Icon';
@@ -475,25 +476,31 @@ export function Notification({
   return resolvePortalMount(content, mountPoint, portalContext !== null);
 }
 
-export function useNotification(): NotificationController {
-  const emitter = useOverlayEmitter<NotificationShowOptions>({
-    render: (options, params) => {
-      const { onCancel, ...restOptions } = options;
+// 模块级常量：render 必须保持稳定引用，控制器的 useCallback/useMemo 才不会被反复重建。
+const renderNotificationOverlay: OverlayRender<NotificationShowOptions> = (
+  options,
+  params,
+) => {
+  const { onCancel, ...restOptions } = options;
 
-      return resolvePortalMount(
-        <NotificationBody
-          {...restOptions}
-          isOpen={params.isOpen}
-          onExited={() => {
-            onCancel?.();
-            params.onExited();
-          }}
-        />,
-        'portal',
-        true,
-      );
-    },
-  });
+  return resolvePortalMount(
+    <NotificationBody
+      {...restOptions}
+      isOpen={params.isOpen}
+      onExited={() => {
+        onCancel?.();
+        params.onExited();
+      }}
+    />,
+    'portal',
+    true,
+  );
+};
+
+export function useNotification(): NotificationController {
+  const emitter = useOverlayEmitter<NotificationShowOptions>(
+    renderNotificationOverlay,
+  );
 
   return React.useMemo(
     () => ({ show: emitter.show, hide: emitter.hide, clear: emitter.clear }),

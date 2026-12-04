@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { ThemeProvider } from '@pennyspring/theme';
 import { Icon } from '../src/Icon';
-import { Message } from '../src/Message';
+import { Message, useMessage } from '../src/Message';
+import type { MessageController } from '../src/Message';
 import { PortalProvider } from '../src/Portal';
 import { Text } from '../src/Text';
 
@@ -176,5 +177,35 @@ describe('Message', () => {
     expect(contentStyle.paddingVertical).toBe(TOKENS.paddingSM);
     expect(contentStyle.borderRadius).toBe(TOKENS.borderRadius);
     expect(contentStyle.top).toBe(TOKENS.marginXS);
+  });
+});
+
+describe('useMessage', () => {
+  it('keeps the controller stable across re-renders', () => {
+    const controllers: MessageController[] = [];
+
+    function Probe(): null {
+      controllers.push(useMessage());
+      return null;
+    }
+
+    let testRenderer!: renderer.ReactTestRenderer;
+    act(() => {
+      testRenderer = renderer.create(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+    act(() => {
+      testRenderer.update(
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>,
+      );
+    });
+
+    expect(controllers).toHaveLength(2);
+    expect(controllers[1]).toBe(controllers[0]);
   });
 });
