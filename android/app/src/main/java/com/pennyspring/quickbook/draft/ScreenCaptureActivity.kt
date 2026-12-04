@@ -367,6 +367,14 @@ class ScreenCaptureActivity : Activity() {
         val bar =
             PresetBarView(this).apply {
                 setOnSendListener { bookRef, assetId, typeId -> handleSend(bookRef, assetId, typeId) }
+                onUnavailableBook = { book ->
+                    Toast
+                        .makeText(
+                            this@ScreenCaptureActivity,
+                            getString(R.string.quick_book_book_ai_unconfigured, book.name),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                }
                 visibility = View.INVISIBLE
             }
         val availableWidth = (root.width - dp(PRESET_BAR_SIDE_MARGIN_DP) * 2).coerceAtLeast(0)

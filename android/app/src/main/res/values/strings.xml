@@ -47,4 +47,7 @@
     <string name="quick_book_share_busy">已有草稿正在生成，请稍后再分享</string>
     <string name="quick_book_share_too_large">图片过大，无法生成记账草稿</string>
     <string name="quick_book_share_unreadable">无法读取分享的图片，请重试</string>
+    <string name="quick_book_share_book_title">记入哪个账本？</string>
+    <string name="quick_book_share_book_current">%1$s（当前）</string>
+    <string name="quick_book_share_picker_unavailable">无法显示账本选择，已自动选择账本生成草稿</string>
 </resources>

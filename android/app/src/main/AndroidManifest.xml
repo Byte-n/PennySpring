@@ -86,6 +86,10 @@
       android:exported="false" />
 
     <service
+      android:name=".quickbook.draft.ShareBookPickerService"
+      android:exported="false" />
+
+    <service
       android:name=".quickbook.draft.ScreenshotAccessibilityService"
       android:exported="true"
       android:label="@string/quick_book_accessibility_service_label"

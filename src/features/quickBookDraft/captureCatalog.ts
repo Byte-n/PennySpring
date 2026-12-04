@@ -15,6 +15,7 @@ import {
   useNetworkBookStore,
 } from '../../stores/networkBookStore';
 import { setQuickBookCaptureCatalog } from './native';
+import { resolveDraftModelStatus } from './draftModelStatus';
 
 export interface CaptureCatalogBookRef {
   kind: 'local' | 'remote';
@@ -29,6 +30,9 @@ export interface CaptureCatalogBook {
   name: string;
   available: boolean;
   unavailableReason?: string;
+  /** 是否已配置可用的 AI 记账模型；原生选择账本时据此置灰。 */
+  aiAvailable: boolean;
+  aiUnavailableReason?: string;
   assets: Array<{ id: number; name: string }>;
   types: Array<{ id: number; label: string; sort: number }>;
 }
@@ -92,10 +96,11 @@ function buildResources(
   };
 }
 
-function localBookCatalog(
+async function localBookCatalog(
   book: BookRow,
   resources: CatalogResources,
-): CaptureCatalogBook {
+): Promise<CaptureCatalogBook> {
+  const status = await resolveDraftModelStatus(localApi, book.id);
   const ref: CaptureCatalogBookRef = {
     kind: BOOK_TYPE.local,
     serverUrl: '',
@@ -107,6 +112,8 @@ function localBookCatalog(
     ref,
     name: book.name,
     available: true,
+    aiAvailable: status.ok,
+    ...(status.ok ? {} : { aiUnavailableReason: status.reason }),
     assets: resources.assets,
     types: resources.types,
   };
@@ -150,6 +157,8 @@ async function loadRemoteBooks(): Promise<CaptureCatalogBook[]> {
           name,
           available: false,
           unavailableReason: '服务器访问令牌未配置',
+          aiAvailable: false,
+          aiUnavailableReason: '服务器访问令牌未配置',
           assets: [],
           types: [],
         };
@@ -166,11 +175,14 @@ async function loadRemoteBooks(): Promise<CaptureCatalogBook[]> {
           api.type.getAll(ref.bookId),
         ]);
         const resolvedRef = { ...catalogRef, bookName: book.name };
+        const status = await resolveDraftModelStatus(api, book.id);
         return {
           key,
           ref: resolvedRef,
           name: book.name,
           available: true,
+          aiAvailable: status.ok,
+          ...(status.ok ? {} : { aiUnavailableReason: status.reason }),
           ...buildResources(assets, types),
         };
       } catch (error: unknown) {
@@ -180,6 +192,9 @@ async function loadRemoteBooks(): Promise<CaptureCatalogBook[]> {
           name,
           available: false,
           unavailableReason:
+            error instanceof Error ? error.message : '网络账本不可用',
+          aiAvailable: false,
+          aiUnavailableReason:
             error instanceof Error ? error.message : '网络账本不可用',
           assets: [],
           types: [],

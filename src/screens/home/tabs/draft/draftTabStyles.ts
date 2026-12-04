@@ -37,6 +37,20 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
     flexShrink: 1,
     minWidth: 0,
   },
+  bookSwitch: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  bookSwitchContent: {
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: token.marginXXS / 2,
+    minWidth: 0,
+  },
+  bookName: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
   cardTime: {
     flexShrink: 0,
   },

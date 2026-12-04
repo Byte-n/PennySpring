@@ -42,6 +42,10 @@ import {
   type DraftBookTarget,
 } from '../../../features/quickBookDraft/draftBook';
 import {
+  loadDraftBookOptions,
+  type DraftBookOption,
+} from '../../../features/quickBookDraft/draftBookOptions';
+import {
   type QuickBookDraftRecord,
   quickBookDraftCache,
 } from '../../../features/quickBookDraft/draftCacheStorage';
@@ -56,6 +60,7 @@ import {
 } from '../../../features/quickBookDraft/deleteDraftImages';
 import { getDraftErrorMessage } from '../../../features/quickBookDraft/errorMessage';
 import { reconcileInterruptedQuickBookDrafts } from '../../../features/quickBookDraft/reconcileInterruptedDrafts';
+import { switchQuickBookDraftBook } from '../../../features/quickBookDraft/switchDraftBook';
 import type { MediaStore } from '../../../media';
 import { ROOT_ROUTES, useNavigation } from '../../../navigation';
 import { getBookKey, useBookStore } from '../../../stores/bookStore';
@@ -65,6 +70,7 @@ import {
 } from '../../../stores/draftVersionStore';
 import { bumpRecordVersion } from '../../../stores/syncVersionStore';
 import { getPhosphorIconComponent } from '../../../constants/typeIconTree';
+import { DraftBookPicker } from './draft/DraftBookPicker';
 import { DraftListCard } from './draft/DraftListCard';
 import { DraftTypePicker } from './draft/DraftTypePicker';
 import { useDraftTabStyles } from './draft/draftTabStyles';
@@ -86,6 +92,7 @@ interface DraftEditTarget {
 
 const EMPTY_TYPE_MAP: ReadonlyMap<number, TypeRow> = new Map();
 const EMPTY_ASSET_MAP: ReadonlyMap<number, AssetRow> = new Map();
+const EMPTY_BOOK_OPTIONS: DraftBookOption[] = [];
 const EMPTY_DATA: DraftTabData = {
   drafts: [],
   types: EMPTY_TYPE_MAP,
@@ -199,6 +206,9 @@ export function DraftTabScreen(): React.ReactElement {
   const [discardTarget, setDiscardTarget] =
     useState<QuickBookDraftRecord | null>(null);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [bookPickerDraftId, setBookPickerDraftId] = useState<string | null>(
+    null,
+  );
   const hasFocusedRef = useRef(false);
 
   const target = useMemo(
@@ -218,6 +228,28 @@ export function DraftTabScreen(): React.ReactElement {
     },
   );
 
+  // 候选账本只在面板打开时按草稿 id 拉取；id 是唯一开关，数据回流为单向 state。
+  const {
+    data: loadedBookOptions,
+    loading: isFetchingBookOptions,
+    error: bookOptionsError,
+  } = useRequest(() => loadDraftBookOptions(), {
+    ready: bookPickerDraftId !== null,
+    refreshDeps: [bookPickerDraftId],
+    onError: loadError => {
+      toast.show({
+        messageText: getDraftErrorMessage(loadError, '加载账本失败'),
+        status: 'error',
+      });
+    },
+  });
+  const bookOptions = loadedBookOptions ?? EMPTY_BOOK_OPTIONS;
+  const isLoadingBookOptions =
+    isFetchingBookOptions ||
+    (bookPickerDraftId !== null &&
+      loadedBookOptions === undefined &&
+      bookOptionsError === undefined);
+
   useFocusEffect(
     useCallback(() => {
       reconcileInterruptedQuickBookDrafts().catch(reconcileError => {
@@ -235,6 +267,10 @@ export function DraftTabScreen(): React.ReactElement {
   );
 
   const drafts = data?.drafts ?? EMPTY_DATA.drafts;
+  const bookPickerDraft =
+    bookPickerDraftId === null
+      ? null
+      : (drafts.find(draft => draft.id === bookPickerDraftId) ?? null);
   const tagMap = useMemo(
     () => new Map((data?.tags ?? []).map(tag => [tag.id, tag])),
     [data?.tags],
@@ -363,6 +399,33 @@ export function DraftTabScreen(): React.ReactElement {
       }
     },
     [retryingId, toast],
+  );
+
+  const handleSwitchBook = useCallback(
+    (bookTarget: DraftBookTarget): void => {
+      const draftId = bookPickerDraftId;
+      if (draftId === null) {
+        return;
+      }
+      setBookPickerDraftId(null);
+      toast.show({
+        messageText: `已移到《${bookTarget.bookName}》，正在重新生成`,
+      });
+      switchQuickBookDraftBook({ draftId, target: bookTarget })
+        .catch(switchError => {
+          toast.show({
+            messageText: getDraftErrorMessage(
+              switchError,
+              '切换账本失败，请稍后再试',
+            ),
+            status: 'error',
+          });
+        })
+        .finally(() => {
+          refresh();
+        });
+    },
+    [bookPickerDraftId, refresh, toast],
   );
 
   const handleEditTags = useCallback(
@@ -694,6 +757,7 @@ export function DraftTabScreen(): React.ReactElement {
               onEditTime={itemIndex => handleEditTime(draft, itemIndex)}
               onEditType={itemIndex => handleEditType(draft, itemIndex)}
               onRetry={() => handleRetry(draft)}
+              onSwitchBook={() => setBookPickerDraftId(draft.id)}
               onToggleAttach={(itemIndex, next) =>
                 handleToggleAttach(draft, itemIndex, next)
               }
@@ -772,6 +836,14 @@ export function DraftTabScreen(): React.ReactElement {
         style={styles.hiddenTrigger}
         titleText="选择记账时间"
         value={timeDraft}
+      />
+      <DraftBookPicker
+        currentKey={targetKey}
+        isLoading={isLoadingBookOptions}
+        onCancel={() => setBookPickerDraftId(null)}
+        onSelect={handleSwitchBook}
+        open={bookPickerDraft !== null}
+        options={bookOptions}
       />
       <Dialog
         cancelText="取消"

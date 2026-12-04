@@ -146,6 +146,7 @@ function renderCard(items: DraftItem[]): TestRenderer.ReactTestRenderer {
           onEditTime={jest.fn()}
           onEditType={jest.fn()}
           onRetry={jest.fn()}
+          onSwitchBook={jest.fn()}
           onToggleAttach={jest.fn()}
           tagMap={tagMap}
           typeMap={typeMap}

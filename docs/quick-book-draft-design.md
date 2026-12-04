@@ -23,7 +23,7 @@
 ### 1.1 现状
 
 - 已有 `QuickBookScreenshotModule`：读取相册最新截图，在首页触发“发现新截图”提示。
-- 系统分享图片已改为后台生成草稿：`ShareDraftActivity` 接收分享并启动 Headless 任务，不再进入应用界面。
+- 系统分享图片：`ShareDraftActivity` 接收分享并启动 Headless 任务，不进入应用界面；多本可用账本时由悬浮层服务在其它应用之上浮出账本选择卡片。
 - 已有 `startQuickBook`：准备图片、创建会话、向 Agent 发送消息，并按 `autoApproveScreenshot` 直接写入记录。
 - 已有 `FloatingActionGroup`，但当前是应用内组件，不能覆盖其他 App。
 
@@ -163,7 +163,7 @@ pending ──确定/新建记录保存──> confirmed
   - 不展示标题、说明和取消按钮；右上角关闭按钮或返回键取消，空白处点击不再取消。
 - 每段点击后向上弹出选项菜单，避免遮挡选区下方内容；靠近屏幕顶部时菜单改为向下。
 - 预设顺序固定：**账本 → 资产 → 类型**。
-- 账本默认当前账本；切换账本后清空已选资产、类型，并重新查询。
+- 账本默认当前账本（仅当其已配置 AI 模型）；未配置 AI 的账本在菜单中置灰、不可选，点击 Toast 提示「《账本》未配置 AI 记账模型」。
 - 资产、类型均为单选，允许“不指定”。
 - 多笔混合账单建议类型选“不指定”，由 Agent 逐笔判断；账本、资产仍按预设锁定。
 - 一期不提供标签预设。
@@ -172,6 +172,7 @@ pending ──确定/新建记录保存──> confirmed
 预设栏数据由 JS 通过 `globalApi` 拉取后发布为 SharedPreferences 目录快照，原生只读快照，不访问业务数据库：
 
 - 账本列表：本地账本 + 已注册网络账本；网络账本不可用时标记 `available=false`。
+- 每个账本附带 `aiAvailable` / `aiUnavailableReason`，由 JS 发布时按账本级 AI 提供商、模型与 API Key 计算；快照在账本切换、回到前台与 AI 配置变更后重新发布。
 - 资产：JS 已过滤 `invisible == hidden`。
 - 类型：JS 已计算叶子类型与父级展示名，原生直接渲染。
 
@@ -205,6 +206,7 @@ pending ──确定/新建记录保存──> confirmed
 - 状态为 `failed` 时显示错误原因、“重试”、“丢弃”。
 - 空态文案：“暂无草稿。用悬浮球截图后，草稿会出现在这里。”
 - 默认只展示 `generating / pending / failed`；`confirmed / discarded` 不进入日常列表。
+- 待确认/失败草稿的账本名可点击更换账本：按新账本重新生成，原有明细与手工修改会被覆盖；已有确认记录、生成中、已确认或已丢弃的草稿不允许切换。切换后草稿归属新账本并从当前列表移出；新账本未配置 AI 时该项置灰并显示原因。
 
 **角标**
 
@@ -647,10 +649,12 @@ quickBookDraftCache = {
 
 当前已拍板：
 
-- 悬浮球自由截图、系统分享均生成草稿；分享入口不再打开应用界面。
+- 悬浮球自由截图、系统分享均生成草稿；分享入口不打开应用界面。
 - 截图提醒保持现有直接写入行为，`autoApproveScreenshot` 仅作用于截图提醒。
-- 系统分享使用 `Theme.NoDisplay` 跳板 Activity：同步把图片压缩落盘到草稿目录，启动 `QuickBookJobService` 后立即结束；不会在分屏或小窗中留下透明空面板。
-- 一期多图分享只处理第一张；分享时没有本地账本则 Toast 提示，不生成草稿。
+- 系统分享使用无窗口跳板 `ShareDraftActivity`：只有一本可用账本时同步压缩落盘、启动 `QuickBookJobService` 后立即结束；多本可用账本且已授予悬浮窗权限时，把图片落盘后交给 `ShareBookPickerService`，用 `TYPE_APPLICATION_OVERLAY` 在其它应用之上浮出账本选择卡片（当前账本置顶并标注），点选后再启动任务，点卡片外、返回或超时取消。
+- 没有悬浮窗权限时退回已配置 AI 的当前账本直接生成，并 Toast 提示；账号只有一本可用账本且未配置 AI 时直接提示，不生成草稿。
+- 分享浮层与截图预设栏对未配置 AI 的账本置灰、不可选，点击 Toast 提示原因；已配置 AI 的账本才会进入确认与生成流程。
+- 一期多图分享只处理第一张；分享时没有可用账本则 Toast 提示，不生成草稿。
 - 草稿来源写入 `source = share`，生成结果通过通知与草稿 Tab 告知。
 
 ### 10.3 Agent 会话
@@ -789,6 +793,8 @@ quickBookDraftCache = {
 - `android/app/src/main/java/com/pennyspring/quickbook/draft/CropOverlayView.kt`
 - `android/app/src/main/java/com/pennyspring/quickbook/draft/SelectionBoundsCalculator.kt`
 - `android/app/src/main/java/com/pennyspring/quickbook/draft/PresetBarView.kt`
+- `android/app/src/main/java/com/pennyspring/quickbook/draft/ShareBookPickerView.kt`
+- `android/app/src/main/java/com/pennyspring/quickbook/draft/ShareBookPickerService.kt`
 - `android/app/src/main/java/com/pennyspring/quickbook/draft/QuickBookJobService.kt`
 - `android/app/src/main/java/com/pennyspring/quickbook/draft/QuickBookDraftModule.kt`
 - `android/app/src/main/AndroidManifest.xml`

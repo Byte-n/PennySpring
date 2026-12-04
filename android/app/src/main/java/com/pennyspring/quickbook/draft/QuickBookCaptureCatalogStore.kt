@@ -39,6 +39,9 @@ object QuickBookCaptureCatalogStore {
         val name: String,
         val available: Boolean,
         val unavailableReason: String,
+        /** 是否已配置可用的 AI 记账模型；缺省按可用处理，兼容旧快照。 */
+        val aiAvailable: Boolean,
+        val aiUnavailableReason: String,
         val assets: List<Asset>,
         val types: List<TypeOption>,
     )
@@ -157,6 +160,8 @@ object QuickBookCaptureCatalogStore {
                     name = item.optString("name", ""),
                     available = item.optBoolean("available", false),
                     unavailableReason = item.optString("unavailableReason", ""),
+                    aiAvailable = item.optBoolean("aiAvailable", true),
+                    aiUnavailableReason = item.optString("aiUnavailableReason", ""),
                     assets = assets,
                     types = types,
                 ),

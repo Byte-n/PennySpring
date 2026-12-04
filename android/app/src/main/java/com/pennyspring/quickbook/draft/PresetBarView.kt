@@ -33,6 +33,9 @@ class PresetBarView(
     /** 预留的取消回调；当前由 Activity 处理选区外点击和返回键。 */
     var onCancel: (() -> Unit)? = null
 
+    /** 选中未配置 AI 的账本时回调，由宿主提示原因。 */
+    var onUnavailableBook: ((QuickBookCaptureCatalogStore.Book) -> Unit)? = null
+
     private val colorPrimary = ContextCompat.getColor(context, R.color.quick_book_primary)
     private val colorSurface = ContextCompat.getColor(context, R.color.quick_book_bg)
     private val colorText = ContextCompat.getColor(context, R.color.quick_book_text)
@@ -100,7 +103,7 @@ class PresetBarView(
         val catalog = QuickBookCaptureCatalogStore.read(context)
         books = catalog?.books?.filter { it.available } ?: emptyList()
         val preferredBookKey = catalog?.currentBookKey
-        selectedBookKey = books.firstOrNull { it.key == preferredBookKey }?.key
+        selectedBookKey = books.firstOrNull { it.key == preferredBookKey && it.aiAvailable }?.key
         selectedAssetId = NO_SELECTION_ID
         selectedTypeId = NO_SELECTION_ID
         loadAssetsAndTypes()
@@ -132,7 +135,15 @@ class PresetBarView(
         val selectedTypeLabel = selectedTypeLabel()
         val unspecified = context.getString(R.string.quick_book_capture_unspecified)
 
-        bookSegment.valueView.text = book?.name ?: context.getString(R.string.quick_book_capture_no_books)
+        bookSegment.valueView.text =
+            book?.name
+                ?: context.getString(
+                    if (books.isEmpty()) {
+                        R.string.quick_book_capture_no_books
+                    } else {
+                        R.string.quick_book_capture_select_book
+                    },
+                )
         bookSegment.valueView.setTextColor(if (book == null) colorTextTertiary else colorText)
         assetSegment.valueView.text = selectedAsset?.name ?: unspecified
         assetSegment.valueView.setTextColor(if (selectedAsset == null) colorTextTertiary else colorText)
@@ -158,17 +169,28 @@ class PresetBarView(
         if (books.isEmpty() || isSending) {
             return
         }
-        val options = books.map { MenuOption(it.ref.booksId, it.name, it.key) }
-        showOptionMenu(bookSegment, options, NO_SELECTION_ID, selectedBookKey) { option ->
-            if (option.key == selectedBookKey) {
-                return@showOptionMenu
-            }
-            selectedBookKey = option.key
-            selectedAssetId = NO_SELECTION_ID
-            selectedTypeId = NO_SELECTION_ID
-            loadAssetsAndTypes()
-            refreshSegments()
-        }
+        val options = books.map { MenuOption(it.ref.booksId, it.name, it.key, disabled = !it.aiAvailable) }
+        showOptionMenu(
+            bookSegment,
+            options,
+            NO_SELECTION_ID,
+            selectedBookKey,
+            onSelected = { option ->
+                if (option.key == selectedBookKey) {
+                    return@showOptionMenu
+                }
+                selectedBookKey = option.key
+                selectedAssetId = NO_SELECTION_ID
+                selectedTypeId = NO_SELECTION_ID
+                loadAssetsAndTypes()
+                refreshSegments()
+            },
+            onDisabled = { option ->
+                books.firstOrNull { it.key == option.key }?.let { book ->
+                    onUnavailableBook?.invoke(book)
+                }
+            },
+        )
     }
 
     private fun showAssetMenu() {
@@ -177,10 +199,16 @@ class PresetBarView(
         }
         val options = assets.map { MenuOption(it.id, it.name) }
         val unspecified = MenuOption(NO_SELECTION_ID, context.getString(R.string.quick_book_capture_unspecified))
-        showOptionMenu(assetSegment, options + unspecified, selectedAssetId, null) { option ->
-            selectedAssetId = option.id
-            refreshSegments()
-        }
+        showOptionMenu(
+            assetSegment,
+            options + unspecified,
+            selectedAssetId,
+            null,
+            onSelected = { option ->
+                selectedAssetId = option.id
+                refreshSegments()
+            },
+        )
     }
 
     private fun showTypeMenu() {
@@ -189,10 +217,16 @@ class PresetBarView(
         }
         val options = types.map { MenuOption(it.id, it.label) }
         val unspecified = MenuOption(NO_SELECTION_ID, context.getString(R.string.quick_book_capture_unspecified))
-        showOptionMenu(typeSegment, options + unspecified, selectedTypeId, null) { option ->
-            selectedTypeId = option.id
-            refreshSegments()
-        }
+        showOptionMenu(
+            typeSegment,
+            options + unspecified,
+            selectedTypeId,
+            null,
+            onSelected = { option ->
+                selectedTypeId = option.id
+                refreshSegments()
+            },
+        )
     }
 
     private fun showOptionMenu(
@@ -200,6 +234,7 @@ class PresetBarView(
         options: List<MenuOption>,
         selectedId: Int,
         selectedKey: String?,
+        onDisabled: ((MenuOption) -> Unit)? = null,
         onSelected: (MenuOption) -> Unit,
     ) {
         dismissMenus()
@@ -214,14 +249,20 @@ class PresetBarView(
             }
         options.forEach { option ->
             val isSelected =
-                if (selectedKey != null) {
+                if (option.disabled) {
+                    false
+                } else if (selectedKey != null) {
                     option.key == selectedKey
                 } else {
                     option.id == selectedId
                 }
             column.addView(
                 createMenuRow(option, isSelected) {
-                    onSelected(option)
+                    if (option.disabled) {
+                        onDisabled?.invoke(option)
+                    } else {
+                        onSelected(option)
+                    }
                 },
                 LayoutParams(LayoutParams.MATCH_PARENT, dp(MENU_OPTION_HEIGHT_DP)),
             )
@@ -280,7 +321,13 @@ class PresetBarView(
             setPadding(dp(MENU_ROW_PADDING_DP), 0, dp(MENU_ROW_PADDING_DP), 0)
             setSingleLine(true)
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(if (isSelected) colorPrimary else colorText)
+            setTextColor(
+                when {
+                    option.disabled -> colorTextTertiary
+                    isSelected -> colorPrimary
+                    else -> colorText
+                },
+            )
             if (isSelected) {
                 setTypeface(typeface, Typeface.BOLD)
             }
@@ -402,6 +449,7 @@ class PresetBarView(
         val id: Int,
         val label: String,
         val key: String = "",
+        val disabled: Boolean = false,
     )
 
     private companion object {

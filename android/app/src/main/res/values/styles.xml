@@ -19,6 +19,6 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
-    <!-- 系统分享跳板不创建窗口，避免分屏/小窗出现透明空面板 -->
+    <!-- 系统分享跳板不创建窗口；多账本时由 ShareBookPickerService 在其它应用之上浮出选择卡片 -->
     <style name="QuickBookShareTheme" parent="@android:style/Theme.NoDisplay" />
 </resources>

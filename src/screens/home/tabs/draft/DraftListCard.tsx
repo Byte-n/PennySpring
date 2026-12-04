@@ -29,6 +29,7 @@ import { DraftItemRow } from './DraftItemRow';
 import { useDraftTabStyles } from './draftTabStyles';
 
 const IMAGE_BUTTON_HIT_SLOP = 12;
+const BOOK_SWITCH_HIT_SLOP = 8;
 
 interface DraftListCardProps {
   draft: QuickBookDraftRow;
@@ -42,6 +43,7 @@ interface DraftListCardProps {
   confirmingItemIndex: number | null;
   onDiscard: () => void;
   onRetry: () => void;
+  onSwitchBook: () => void;
   onEditType: (itemIndex: number) => void;
   onEditAmount: (itemIndex: number) => void;
   onEditTags: (itemIndex: number) => void;
@@ -63,6 +65,7 @@ export function DraftListCard({
   confirmingItemIndex,
   onDiscard,
   onRetry,
+  onSwitchBook,
   onEditType,
   onEditAmount,
   onEditTags,
@@ -81,6 +84,11 @@ export function DraftListCard({
   const canDiscard =
     draft.status !== QUICK_BOOK_DRAFT_STATUS.confirmed &&
     draft.status !== QUICK_BOOK_DRAFT_STATUS.discarded;
+  const canSwitchBook =
+    (isPending || isFailed) &&
+    !isBusy &&
+    !isRetrying &&
+    !draft.items.some(item => item.status === 'confirmed');
   const displayTime = isFailed ? draft.updatedTime : draft.createdTime;
   const itemCount = draft.items.length;
   const progressText = isFailed
@@ -171,15 +179,31 @@ export function DraftListCard({
         style={styles.cardMeta}
       >
         <Row align="baseline" gap="small" style={styles.metaText}>
-          <Text
-            color={isBookMissing ? 'warningText' : 'default'}
-            numberOfLines={1}
-            size="sm"
-            style={styles.metaText}
-            weight="semibold"
+          <Pressable
+            accessibilityLabel={
+              canSwitchBook ? `更换账本，当前记入${bookName}` : undefined
+            }
+            accessibilityRole={canSwitchBook ? 'button' : undefined}
+            disabled={!canSwitchBook}
+            hitSlop={BOOK_SWITCH_HIT_SLOP}
+            onPress={onSwitchBook}
+            style={styles.bookSwitch}
           >
-            {bookName}
-          </Text>
+            <Row style={styles.bookSwitchContent}>
+              <Text
+                color={isBookMissing ? 'warningText' : 'default'}
+                numberOfLines={1}
+                size="sm"
+                style={styles.bookName}
+                weight="semibold"
+              >
+                {bookName}
+              </Text>
+              {canSwitchBook ? (
+                <Icon color="tertiary" icon="caret-down" size="small" />
+              ) : null}
+            </Row>
+          </Pressable>
           <Text color="tertiary" size="xs" style={styles.cardTime}>
             {formatDraftTimestamp(displayTime)}
           </Text>

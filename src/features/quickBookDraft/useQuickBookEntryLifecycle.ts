@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useToast } from '@pennyspring/ui';
 
 import { getBookKey, useBookStore } from '../../stores/bookStore';
+import { useSyncVersionStore } from '../../stores/syncVersionStore';
 import { publishQuickBookCaptureCatalog } from './captureCatalog';
 import type { QuickBookEntryMode } from './entryMode';
 import { subscribeEntryDisabledByUser } from './entryEvents';
@@ -44,6 +45,7 @@ export function useQuickBookEntryLifecycle({
   const isSupported = useMemo(() => isQuickBookEntrySupported(), []);
   const currentBookRef = useBookStore(state => state.currentBookRef);
   const bookKey = getBookKey(currentBookRef) ?? 'none';
+  const providerVersion = useSyncVersionStore(state => state.providerVersion);
   const disabledReconcileRef = useRef<Promise<boolean> | null>(null);
 
   const reconcileDisabledByUser = useCallback((): Promise<boolean> => {
@@ -135,7 +137,7 @@ export function useQuickBookEntryLifecycle({
         status: 'error',
       });
     });
-  }, [bookKey, isSupported, quickBookReady, toast]);
+  }, [bookKey, providerVersion, isSupported, quickBookReady, toast]);
 
   useEffect(() => {
     if (!isSupported || !quickBookReady) {
