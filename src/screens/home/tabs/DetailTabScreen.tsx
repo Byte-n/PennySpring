@@ -63,6 +63,8 @@ const useStyles = createUseSheetStyle(token => ({
     paddingVertical: token.paddingLG,
   },
   filterRow: { paddingHorizontal: token.padding, paddingTop: token.paddingSM },
+  filterSegmented: { flex: 1 },
+  queryEntryButton: { flexShrink: 0 },
 }));
 
 export function DetailTabScreen() {
@@ -284,19 +286,35 @@ export function DetailTabScreen() {
           onToggleHidden={() => setIsAmountHidden(value => !value)}
           records={records}
         />
-        <Segmented
-          block
-          size="small"
-          style={styles.filterRow}
-          value={activeFilter}
-          onChange={value => setActiveFilter(value as DetailFilter)}
-          options={[
-            { value: 'all', labelText: `全部 ${monthViews.length}` },
-            { value: 'expense', labelText: `支出 ${counts.expense}` },
-            { value: 'income', labelText: `收入 ${counts.income}` },
-            { value: 'transfer', labelText: `转账 ${counts.transfer}` },
-          ]}
-        />
+        <Row align="center" gap="small" style={styles.filterRow}>
+          <Column style={styles.filterSegmented}>
+            <Segmented
+              block
+              size="small"
+              value={activeFilter}
+              onChange={value => setActiveFilter(value as DetailFilter)}
+              options={[
+                { value: 'all', labelText: `全部 ${monthViews.length}` },
+                { value: 'expense', labelText: `支出 ${counts.expense}` },
+                { value: 'income', labelText: `收入 ${counts.income}` },
+                { value: 'transfer', labelText: `转账 ${counts.transfer}` },
+              ]}
+            />
+          </Column>
+          <Button
+            type="text"
+            size="small"
+            icon="filter"
+            style={styles.queryEntryButton}
+            onPress={() =>
+              navigation.navigate(ROOT_ROUTES.RecordQuery, {
+                initialMonth: selectedMonth.getTime(),
+              })
+            }
+          >
+            更多筛选
+          </Button>
+        </Row>
         {activeFilter !== 'all' ? (
           <Row style={styles.filterResult}>
             <Text size="sm" color="tertiary">

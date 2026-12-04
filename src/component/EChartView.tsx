@@ -9,6 +9,7 @@ import { BarChart, LineChart, PieChart } from 'echarts/charts';
 import {
   AxisPointerComponent,
   GridComponent,
+  TitleComponent,
   TooltipComponent,
 } from 'echarts/components';
 
@@ -19,6 +20,7 @@ echarts.use([
   PieChart,
   AxisPointerComponent,
   GridComponent,
+  TitleComponent,
   TooltipComponent,
 ]);
 

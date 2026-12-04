@@ -15,6 +15,9 @@ import type {
   CreateTagInput,
   CreateTypeInput,
   LibrarySnapshot,
+  RecordQueryFilter,
+  RecordQueryPage,
+  RecordStatsInput,
   UpdateAgentProviderInput,
   UpdateAgentRulesInput,
   UpdateAssetInput,
@@ -59,6 +62,13 @@ export function createApi(getDatabase: () => Promise<Database>) {
         services.getRecordTagsByBook(await getDatabase(), booksId, range),
       getRelationsByBook: async (booksId: number, range?: RecordTimeRange) =>
         services.getRecordRelationsByBook(await getDatabase(), booksId, range),
+      getQuery: async (
+        booksId: number,
+        filter: RecordQueryFilter,
+        page?: RecordQueryPage,
+      ) => services.getRecordQuery(await getDatabase(), booksId, filter, page),
+      getStats: async (booksId: number, input: RecordStatsInput) =>
+        services.getRecordStats(await getDatabase(), booksId, input),
     },
     tag: {
       getAll: async (booksId: number, range?: RecordTimeRange) =>

@@ -54,6 +54,7 @@ export {
   reorderQuickTemplates,
   updateQuickTemplate,
 } from './quick-template-service';
+export { getRecordQuery, getRecordStats } from './record-query-service';
 export {
   createRecord,
   createRecords,
@@ -127,10 +128,20 @@ export type {
   QuickBookDraftRow,
   QuickBookDraftUpdateMeta,
   QuickTemplateRow,
+  RecordAssetStats,
   RecordDetail,
+  RecordDimensionStat,
   RecordListRow,
+  RecordQueryFilter,
+  RecordQueryPage,
+  RecordQueryResult,
+  RecordQueryRow,
   RecordRelationRow,
+  RecordScopeStats,
+  RecordStatsInput,
+  RecordStatsResult,
   RecordTimeRange,
+  RecordTrendBucket,
   RecordRow,
   SnapshotCounts,
   SnapshotIdMaps,

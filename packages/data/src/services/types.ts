@@ -57,6 +57,95 @@ export interface RecordListRow {
   tags: Array<{ id: number; name: string }>;
 }
 
+/** 记录查询过滤条件；时间毫秒、半开区间，金额为分，空数组与未传等价。 */
+export interface RecordQueryFilter {
+  startTime: number;
+  endTime: number;
+  categories?: readonly RecordTypeCategoryValue[];
+  typeIds?: readonly number[];
+  tagIds?: readonly number[];
+  assetIds?: readonly number[];
+  intoAssetIds?: readonly number[];
+  minFinalAmount?: number;
+  maxFinalAmount?: number;
+  keyword?: string;
+}
+
+/** 记录查询分页参数；limit 默认 50，范围 1–100；offset 默认 0。 */
+export interface RecordQueryPage {
+  limit?: number;
+  offset?: number;
+}
+
+/** 查询结果行；结构兼容 {@link RecordListRow}，额外携带类型与资产 ID。 */
+export interface RecordQueryRow {
+  record: Pick<RecordRow, 'id'>;
+  recordTime: number;
+  finalAmount: number;
+  category: RecordTypeCategoryValue;
+  typeId: number;
+  typeName: string;
+  iconValue: TypeRow['icon'] | null;
+  assetId: number;
+  assetName: string;
+  intoAssetId: number;
+  intoAssetName: string;
+  tags: Array<{ id: number; name: string }>;
+}
+
+export interface RecordQueryResult {
+  rows: RecordQueryRow[];
+  total: number;
+}
+
+/** 记录统计输入；筛选语义与查询一致，时区偏移用于日 / 周 / 月桶。 */
+export interface RecordStatsInput {
+  filter: RecordQueryFilter;
+  timeZoneOffsetMinutes: number;
+}
+
+/** 单个维度的统计项；key 为类型 id / 标签 id / 资产 id / 虚拟键。 */
+export interface RecordDimensionStat {
+  key: string;
+  name: string;
+  amount: number;
+  count: number;
+}
+
+/** 资产维度统计；out 按转出资产，in 按转入资产。 */
+export interface RecordAssetStats {
+  out: RecordDimensionStat[];
+  in: RecordDimensionStat[];
+}
+
+/** 趋势桶；日 / 周键为 YYYY-MM-DD，月键为 YYYY-MM。 */
+export interface RecordTrendBucket {
+  key: string;
+  amount: number;
+  count: number;
+}
+
+/** 单个口径（支出 / 收入 / 转账）的统计结果。 */
+export interface RecordScopeStats {
+  total: number;
+  count: number;
+  types: RecordDimensionStat[];
+  tags: RecordDimensionStat[];
+  assets: RecordAssetStats;
+  trend: {
+    day: RecordTrendBucket[];
+    week: RecordTrendBucket[];
+    month: RecordTrendBucket[];
+  };
+}
+
+/** 记录统计结果；三种口径互不混算。 */
+export interface RecordStatsResult {
+  expense: RecordScopeStats;
+  income: RecordScopeStats;
+  transfer: RecordScopeStats;
+}
+
 export interface RecordDetail {
   record: RecordRow;
   tagIds: number[];

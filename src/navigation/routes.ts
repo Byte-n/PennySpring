@@ -2,6 +2,7 @@ export const ROOT_ROUTES = {
   Home: 'Home',
   About: 'About',
   AddRecord: 'AddRecord',
+  RecordQuery: 'RecordQuery',
   Test: 'Test',
   ThemePreview: 'ThemePreview',
   BookManage: 'BookManage',

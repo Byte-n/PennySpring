@@ -4,9 +4,9 @@ import { createUseSheetStyle, useTheme } from '@pennyspring/ui';
 import type { EChartsOption } from 'echarts';
 
 import { EChartView } from '../../../../../../component/EChartView';
+import { useMeasuredWidth } from '../../../../../../component/useMeasuredWidth';
 import { formatAxisMoney } from '../../analysisData';
 import type { DailyExpensePoint } from '../../analysisData';
-import { useMeasuredWidth } from '../useMeasuredWidth';
 
 const VIEW_HEIGHT = 152;
 const HEIGHT_RATIO = VIEW_HEIGHT / 311;

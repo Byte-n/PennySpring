@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { createUseSheetStyle, useTheme } from '@pennyspring/ui';
 
 import type { NetWorthPoint } from '../analysisData';
-import { useMeasuredWidth } from './useMeasuredWidth';
+import { useMeasuredWidth } from '../../../../../component/useMeasuredWidth';
 import { EChartView } from '../../../../../component/EChartView';
 
 const VIEW_WIDTH = 311;

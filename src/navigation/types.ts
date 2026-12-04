@@ -17,6 +17,7 @@ export type RootStackParamList = {
         itemIndex?: number;
       }
     | undefined;
+  [ROOT_ROUTES.RecordQuery]: { initialMonth?: number } | undefined;
   [ROOT_ROUTES.Test]: undefined;
   [ROOT_ROUTES.ThemePreview]: undefined;
   [ROOT_ROUTES.BookManage]: undefined;

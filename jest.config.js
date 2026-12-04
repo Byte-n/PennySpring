@@ -11,6 +11,7 @@ module.exports = {
   testPathIgnorePatterns: [
     '<rootDir>/.worktrees/',
     '<rootDir>/packages/adb-tui/',
+    '<rootDir>/__tests__/helpers.ts',
   ],
   modulePathIgnorePatterns: [
     '<rootDir>/.worktrees/',

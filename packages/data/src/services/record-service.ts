@@ -1,4 +1,4 @@
-import { and, desc, eq, count, gte, lt } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { RECORD_TYPE_CATEGORY, REIMBURSABLE } from '../constants';

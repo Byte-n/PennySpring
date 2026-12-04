@@ -18,6 +18,7 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { IconPreviewScreen } from '../screens/iconPreview';
 import { QuickBookSettingsScreen } from '../screens/quickBook/QuickBookSettingsScreen';
 import { QuickBookExcludedAppsScreen } from '../screens/quickBook/QuickBookExcludedAppsScreen';
+import { RecordQueryScreen } from '../screens/recordQuery/RecordQueryScreen';
 import { SessionManageScreen } from '../screens/sessionManage/SessionManageScreen';
 import { TestScreen } from '../screens/test';
 import { TagManageScreen } from '../screens/tagManage/TagManageScreen';
@@ -71,6 +72,11 @@ export function RootStackNavigator() {
               ? '编辑记录'
               : '新增记录',
         })}
+      />
+      <Stack.Screen
+        component={RecordQueryScreen}
+        name={ROOT_ROUTES.RecordQuery}
+        options={{ title: '查询' }}
       />
       <Stack.Screen
         component={ThemePreview}

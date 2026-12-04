@@ -5,7 +5,7 @@ import type { EChartsOption } from 'echarts';
 
 import { formatAxisMoney, formatMoney } from '../../analysisData';
 import { EChartView } from '../../../../../../component/EChartView';
-import { useMeasuredWidth } from '../useMeasuredWidth';
+import { useMeasuredWidth } from '../../../../../../component/useMeasuredWidth';
 
 const CHART_HEIGHT = 168;
 

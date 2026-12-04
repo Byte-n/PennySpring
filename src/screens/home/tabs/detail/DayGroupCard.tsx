@@ -1,7 +1,7 @@
 import React from 'react';
 import { Column, Row, Text, Card, Divider } from '@pennyspring/ui';
 import { createUseSheetStyle } from '@pennyspring/ui';
-import { RecordRow } from './RecordRow';
+import { RecordRow, type RecordRowMetaMode } from './RecordRow';
 import {
   formatAmount,
   formatWeekday,
@@ -69,12 +69,14 @@ interface DayGroupCardProps {
   group: DayGroup<DetailListItem>;
   onPressRecord: (recordId: number) => void;
   hidden?: boolean;
+  metaMode?: RecordRowMetaMode;
 }
 
 export function DayGroupCard({
   group,
   onPressRecord,
   hidden = false,
+  metaMode = 'time',
 }: DayGroupCardProps) {
   const styles = useStyles();
 
@@ -83,7 +85,12 @@ export function DayGroupCard({
       {group.records.map((view, index) => (
         <React.Fragment key={view.record.id}>
           {index > 0 ? <Divider spacing="none" /> : null}
-          <RecordRow view={view} onPress={onPressRecord} hidden={hidden} />
+          <RecordRow
+            hidden={hidden}
+            metaMode={metaMode}
+            view={view}
+            onPress={onPressRecord}
+          />
         </React.Fragment>
       ))}
     </Card>

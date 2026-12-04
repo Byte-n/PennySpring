@@ -70,6 +70,44 @@ describe('data-server 路由分组', () => {
     expect(list).toHaveBeenCalledWith(1);
   });
 
+  it('exposes record query route with filter and page arguments', async () => {
+    const result = { rows: [], total: 3 };
+    const getQuery = jest.fn(async () => result);
+    const app = createApp({ record: { getQuery } } as unknown as Api);
+    const filter = { startTime: 1, endTime: 2 };
+    const page = { limit: 50, offset: 0 };
+
+    const response = await app.request('/api/record/getQuery', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...AUTH_HEADERS },
+      body: JSON.stringify([1, filter, page]),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result });
+    expect(getQuery).toHaveBeenCalledWith(1, filter, page);
+  });
+
+  it('exposes record stats route with filter and timezone arguments', async () => {
+    const result = { expense: { total: 12, count: 1 } };
+    const getStats = jest.fn(async () => result);
+    const app = createApp({ record: { getStats } } as unknown as Api);
+    const input = {
+      filter: { startTime: 1, endTime: 2 },
+      timeZoneOffsetMinutes: 480,
+    };
+
+    const response = await app.request('/api/record/getStats', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...AUTH_HEADERS },
+      body: JSON.stringify([1, input]),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result });
+    expect(getStats).toHaveBeenCalledWith(1, input);
+  });
+
   it('rejects malformed JSON request bodies', async () => {
     const api = { book: { getAll: jest.fn() } } as unknown as Api;
     const app = createApp(api);

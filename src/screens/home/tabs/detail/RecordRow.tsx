@@ -41,13 +41,22 @@ const useStyles = createUseSheetStyle(
   }),
 );
 
+export type RecordRowMetaMode = 'time' | 'asset';
+
 interface RecordRowProps {
   view: DetailListItem;
   onPress: (recordId: number) => void;
   hidden?: boolean;
+  /** 副标题模式：默认时间 + 标签；查询页用资产 + 标签。 */
+  metaMode?: RecordRowMetaMode;
 }
 
-export function RecordRow({ view, onPress, hidden = false }: RecordRowProps) {
+export function RecordRow({
+  view,
+  onPress,
+  hidden = false,
+  metaMode = 'time',
+}: RecordRowProps) {
   const isIncome = view.category === 'income';
   const isTransfer = view.category === 'transfer';
   const styles = useStyles({ isIncome, isTransfer });
@@ -55,9 +64,15 @@ export function RecordRow({ view, onPress, hidden = false }: RecordRowProps) {
   const IconComponent = view.iconValue
     ? getPhosphorIconComponent(view.iconValue)
     : null;
-  const metaParts = view.tags.map(tag => `#${tag.name}`);
-  const parts = formatAmountParts(view.finalAmount);
+  const tagParts = view.tags.map(tag => `#${tag.name}`);
   const time = formatRecordDateParts(view.recordTime).time;
+  const assetMetaText = isTransfer
+    ? [view.assetName, view.intoAssetName].filter(Boolean).join(' → ')
+    : view.assetName;
+  const metaParts =
+    metaMode === 'asset' ? [assetMetaText, ...tagParts] : [time, ...tagParts];
+  const parts = formatAmountParts(view.finalAmount);
+  const isTimeMeta = metaMode === 'time';
 
   return (
     <Pressable style={styles.root} onPress={() => onPress(view.record.id)}>
@@ -92,7 +107,7 @@ export function RecordRow({ view, onPress, hidden = false }: RecordRowProps) {
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {[time, ...metaParts].filter(Boolean).join(' · ')}
+            {[...metaParts].filter(Boolean).join(' · ')}
           </Text>
         </Column>
         <Column align="end" gap="small">
@@ -122,7 +137,9 @@ export function RecordRow({ view, onPress, hidden = false }: RecordRowProps) {
               </>
             )}
           </Text>
-          {isTransfer && (view.assetName || view.intoAssetName) ? (
+          {isTimeMeta &&
+          isTransfer &&
+          (view.assetName || view.intoAssetName) ? (
             <Text
               size="xs"
               color="tertiary"
@@ -132,7 +149,7 @@ export function RecordRow({ view, onPress, hidden = false }: RecordRowProps) {
             >
               {view.assetName} -&gt; {view.intoAssetName}
             </Text>
-          ) : view.assetName ? (
+          ) : isTimeMeta && view.assetName ? (
             <Text
               size="xs"
               color="tertiary"
