@@ -33,6 +33,12 @@ const api = createRemoteApi('http://192.168.1.10:3000', {
 
 远程实现使用 Proxy 把 `api[group][method](...args)` 映射为 `POST /api/<group>/<method>`，请求体是参数数组；因此新增 service 会自动获得远程支持，无需逐方法维护。请求超时默认 10 秒。
 
+每次远程请求都会自动携带 `x-pennyspring-version` 与 `x-pennyspring-api-version`；媒体上传也会携带，媒体读取豁免。版本常量来自仓库根 `version.json`，由 Metro 在构建期内联：
+
+- `RELEASE_VERSION`：产品版本名。
+- `API_VERSION`：产品版本码，同时作为接口版本。
+- `MIN_API_VERSION`：服务端最低支持的接口版本。
+
 构建期设置 `DATA_MODE=remote` 时，根目录 `metro.config.js` 会把 `@pennyspring/api` 重定向到 `@pennyspring/api/remote`。远程入口不依赖 op-sqlite。
 
 ## 约定

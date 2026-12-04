@@ -49,6 +49,27 @@ Content-Type: application/json
 
 上传会同时校验声明 MIME 与文件头，仅接受 JPEG / PNG / WebP，单文件上限 10 MB。
 
+## 版本门禁
+
+客户端会在通用 RPC 与媒体上传请求中自动携带：
+
+| 请求头                      | 值                           |
+| --------------------------- | ---------------------------- |
+| `x-pennyspring-version`     | 产品版本名                   |
+| `x-pennyspring-api-version` | 产品版本码，同时作为接口版本 |
+
+服务端只校验 `x-pennyspring-api-version`，规则如下：
+
+- 缺失该头：保持旧客户端行为，直接放行。
+- 位于 `[minApiVersion, versionCode]`：放行。
+- 低于 `minApiVersion`：返回 `426`，提示升级客户端。
+- 高于服务端 `versionCode`：返回 `426`，提示升级数据服务。
+- 存在但不是十进制正整数：返回 `400`。
+
+`minApiVersion` 与 `versionCode` 均来自仓库根 `version.json`；`minApiVersion` 由人工维护，构建时内联。`GET /api/media/:fileName` 豁免版本校验，仍要求 Bearer 令牌。
+
+由于 `apiVersion` 随每次发布递增，客户端升级后通常也需要把数据服务升级到不低于客户端版本。
+
 ## 安全注意
 
 - 令牌使用 SHA-256 + `timingSafeEqual` 比较，避免时序侧信道。

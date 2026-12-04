@@ -1,6 +1,6 @@
 # Phase 001 — 远程数据服务客户端版本门禁
 
-> 状态：未开始｜关联 ADR：ADR-0001（收口时创建）｜规格影响：新增 `docs/spec/remote-data-server.md`
+> 状态：已完成｜关联 ADR：ADR-0001｜规格影响：新增 `docs/spec/remote-data-server.md`
 
 ## 背景与目标
 
@@ -81,10 +81,10 @@
 
 ### `version.json`
 
-| 字段 | 类型 | 约束与说明 |
-| ---- | ---- | ---------- |
-| `versionCode` | integer | 正整数；按 `major*10000+minor*100+patch` 公式生成；同时作为 `apiVersion` |
-| `versionName` | string | `major.minor.patch`；不得包含数字 4 |
+| 字段            | 类型    | 约束与说明                                                                          |
+| --------------- | ------- | ----------------------------------------------------------------------------------- |
+| `versionCode`   | integer | 正整数；按 `major*10000+minor*100+patch` 公式生成；同时作为 `apiVersion`            |
+| `versionName`   | string  | `major.minor.patch`；不得包含数字 4                                                 |
 | `minApiVersion` | integer | `1 <= minApiVersion <= versionCode`；人工维护；服务端接受的最低客户端 `versionCode` |
 
 - 归属模块：仓库根发布配置；Gradle、`scripts/android/version.js`、客户端契约、服务端共同读取。
@@ -93,11 +93,11 @@
 
 ### 与外部系统/框架的职责划分
 
-| 数据或能力 | 归属 | 本期是否使用 | 说明 |
-| ---------- | ---- | ------------ | ---- |
-| 原生版本号 | Gradle / `version.json` | 是 | 不改变现有构建方式 |
-| HTTP 版本头 | 客户端契约 + 服务端中间件 | 是 | 新增协议字段 |
-| 数据库迁移版本 | `@pennyspring/data` | 否 | 与 API 契约版本无关 |
+| 数据或能力     | 归属                      | 本期是否使用 | 说明                |
+| -------------- | ------------------------- | ------------ | ------------------- |
+| 原生版本号     | Gradle / `version.json`   | 是           | 不改变现有构建方式  |
+| HTTP 版本头    | 客户端契约 + 服务端中间件 | 是           | 新增协议字段        |
+| 数据库迁移版本 | `@pennyspring/data`       | 否           | 与 API 契约版本无关 |
 
 ## 数据流
 
@@ -129,38 +129,38 @@ GET /api/media/* → 仅 Bearer 校验
 
 ## 规格与决策影响
 
-| 类型 | 内容 | 落点 | 处理时机 |
-| ---- | ---- | ---- | -------- |
-| 规格变更 | 远程数据服务版本头、兼容窗口、软校验与媒体豁免 | `docs/spec/remote-data-server.md` | 收尾提交 |
-| 新 ADR | 远程数据服务使用 `versionCode` 做客户端版本门禁 | `docs/adr/0001-api-version-gate.md` | 收尾提交 |
-| 局部决策 | `versionName` 仅诊断；缺头永久放行 | 计划 D3 | 仅本期有效 |
+| 类型     | 内容                                            | 落点                                | 处理时机   |
+| -------- | ----------------------------------------------- | ----------------------------------- | ---------- |
+| 规格变更 | 远程数据服务版本头、兼容窗口、软校验与媒体豁免  | `docs/spec/remote-data-server.md`   | 收尾提交   |
+| 新 ADR   | 远程数据服务使用 `versionCode` 做客户端版本门禁 | `docs/adr/0001-api-version-gate.md` | 收尾提交   |
+| 局部决策 | `versionName` 仅诊断；缺头永久放行              | 计划 D3                             | 仅本期有效 |
 
 ## 任务
 
-| ID | 实施内容 | 验证要求 | 依赖 |
-| -- | -------- | -------- | ---- |
-| T1 | 版本源与契约常量：`version.json`、`version.js`、`contract.ts`、`app.ts` | `yarn workspace @pennyspring/api typecheck`；根 `__tests__/androidVersion.test.js`；新增契约常量测试 | 无 |
-| T2 | 客户端自动注入：`remote.ts`、`media/http.ts` | `__tests__/remoteApiVersion.test.ts` 断言两个头；媒体上传头断言；根 `yarn test` 相关用例 | T1 |
-| T3 | 服务端软校验：`version.ts`、`server.ts`、wrapper 依赖 | 新增 `__tests__/dataServerWrapperVersion.test.ts`：缺失头放行、范围内放行、过低/过高 426、非法 400、媒体 GET 豁免、上传受控 | T1 |
-| T4 | 文档与收口：README、spec、ADR、计划索引、账本 | `yarn format:check:prettier`；文档一致性检查 | T1-T3 |
+| ID  | 实施内容                                                                | 验证要求                                                                                                                    | 依赖  |
+| --- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----- |
+| T1  | 版本源与契约常量：`version.json`、`version.js`、`contract.ts`、`app.ts` | `yarn workspace @pennyspring/api typecheck`；根 `__tests__/androidVersion.test.js`；新增契约常量测试                        | 无    |
+| T2  | 客户端自动注入：`remote.ts`、`media/http.ts`                            | `__tests__/remoteApiVersion.test.ts` 断言两个头；媒体上传头断言；根 `yarn test` 相关用例                                    | T1    |
+| T3  | 服务端软校验：`version.ts`、`server.ts`、wrapper 依赖                   | 新增 `__tests__/dataServerWrapperVersion.test.ts`：缺失头放行、范围内放行、过低/过高 426、非法 400、媒体 GET 豁免、上传受控 | T1    |
+| T4  | 文档与收口：README、spec、ADR、计划索引、账本                           | `yarn format:check:prettier`；文档一致性检查                                                                                | T1-T3 |
 
 ## 涉及位置
 
-| 位置 | 改动 |
-| ---- | ---- |
-| `version.json` | 增加 `minApiVersion` |
-| `scripts/android/version.js` | 校验并保留 `minApiVersion` |
-| `packages/api/src/contract.ts` | 版本常量、header 名、错误码、header 构造 |
-| `packages/api/src/remote.ts` | 请求头注入 |
-| `src/media/http.ts` | 上传请求头注入 |
-| `src/constants/app.ts` | 版本改为构建期内联 |
-| `packages/data-server-wrapper/src/version.ts` | 版本比较与错误契约 |
-| `packages/data-server-wrapper/src/server.ts` | 版本中间件与媒体 GET 豁免 |
-| `packages/data-server-wrapper/package.json` | 增加 `@pennyspring/api` 依赖 |
-| `__tests__/androidVersion.test.js` | `minApiVersion` 校验 |
-| `__tests__/remoteApiVersion.test.ts` | 客户端头注入 |
-| `__tests__/dataServerWrapperVersion.test.ts` | 服务端门禁 |
-| `docs/spec/remote-data-server.md`、`docs/adr/0001-api-version-gate.md` | 规格与 ADR |
+| 位置                                                                   | 改动                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------- |
+| `version.json`                                                         | 增加 `minApiVersion`                     |
+| `scripts/android/version.js`                                           | 校验并保留 `minApiVersion`               |
+| `packages/api/src/contract.ts`                                         | 版本常量、header 名、错误码、header 构造 |
+| `packages/api/src/remote.ts`                                           | 请求头注入                               |
+| `src/media/http.ts`                                                    | 上传请求头注入                           |
+| `src/constants/app.ts`                                                 | 版本改为构建期内联                       |
+| `packages/data-server-wrapper/src/version.ts`                          | 版本比较与错误契约                       |
+| `packages/data-server-wrapper/src/server.ts`                           | 版本中间件与媒体 GET 豁免                |
+| `packages/data-server-wrapper/package.json`                            | 增加 `@pennyspring/api` 依赖             |
+| `__tests__/androidVersion.test.js`                                     | `minApiVersion` 校验                     |
+| `__tests__/remoteApiVersion.test.ts`                                   | 客户端头注入                             |
+| `__tests__/dataServerWrapperVersion.test.ts`                           | 服务端门禁                               |
+| `docs/spec/remote-data-server.md`、`docs/adr/0001-api-version-gate.md` | 规格与 ADR                               |
 
 ## 简单性检查
 
