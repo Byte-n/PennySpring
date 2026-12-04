@@ -7,7 +7,7 @@
 
 | 编号 | 主题 | 状态 | 计划 | 账本 | 关联 ADR |
 | ---- | ---- | ---- | ---- | ---- | -------- |
-| —    | —    | —    | —    | —    | —        |
+| 001 | 远程数据服务客户端版本门禁 | 进行中 | [phase-001-api-version-gate.md](phase-001-api-version-gate.md) | [progress/phase-001-api-version-gate.md](progress/phase-001-api-version-gate.md) | ADR-0001（收口时创建） |
 
 状态取值：`未开始 / 进行中 / 已完成 / 已取消`；无账本的存量计划标为 `历史计划（无账本）`。
 
