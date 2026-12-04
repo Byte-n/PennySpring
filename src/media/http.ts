@@ -1,3 +1,5 @@
+import { buildVersionHeaders } from '@pennyspring/api/contract';
+
 import { buildAuthHeaders, buildMediaUploadUrl, isMediaRef } from './refs';
 import type { MediaSaveInput } from './types';
 
@@ -34,7 +36,7 @@ export async function uploadMedia(
   try {
     const response = await fetch(buildMediaUploadUrl(serverUrl), {
       method: 'POST',
-      headers: buildAuthHeaders(token),
+      headers: { ...buildAuthHeaders(token), ...buildVersionHeaders() },
       body: form,
       signal: controller.signal,
     });

@@ -1,6 +1,6 @@
 import type { Api } from '@pennyspring/data';
 
-import { buildPath } from './contract';
+import { buildPath, buildVersionHeaders } from './contract';
 
 export const REMOTE_API_TIMEOUT_MS = 10_000;
 
@@ -36,6 +36,7 @@ async function call<T>(
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${options.token}`,
+        ...buildVersionHeaders(),
       },
       body: JSON.stringify(args),
       signal: controller.signal,

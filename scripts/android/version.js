@@ -92,8 +92,26 @@ function parseReleaseMarker(message) {
 }
 
 /**
+ * @param {unknown} minApiVersion
+ * @param {number} versionCode
+ * @returns {number}
+ */
+function assertMinApiVersion(minApiVersion, versionCode) {
+  if (
+    !Number.isInteger(minApiVersion) ||
+    minApiVersion < 1 ||
+    minApiVersion > versionCode
+  ) {
+    throw new Error(
+      `version.json 的 minApiVersion 必须是 1 到 ${versionCode} 之间的整数，收到: ${minApiVersion ?? '(空)'}`,
+    );
+  }
+  return minApiVersion;
+}
+
+/**
  * @param {string} content
- * @returns {{ versionName: string, versionCode: number }}
+ * @returns {{ versionName: string, versionCode: number, minApiVersion: number }}
  */
 function parseVersionState(content) {
   let versionState;
@@ -112,19 +130,29 @@ function parseVersionState(content) {
     );
   }
 
-  return { versionName, versionCode };
+  const minApiVersion = assertMinApiVersion(
+    versionState?.minApiVersion,
+    versionCode,
+  );
+
+  return { versionCode, versionName, minApiVersion };
 }
 
-/** @returns {Promise<{ versionName: string, versionCode: number }>} */
+/** @returns {Promise<{ versionName: string, versionCode: number, minApiVersion: number }>} */
 async function readVersionState() {
   return parseVersionState(await readFile(VERSION_FILE, 'utf8'));
 }
 
-/** @param {string} versionName @returns {Promise<{ versionName: string, versionCode: number }>} */
+/** @param {string} versionName @returns {Promise<{ versionName: string, versionCode: number, minApiVersion: number }>} */
 async function writeVersionState(versionName) {
   const name = assertVersionName(String(versionName).trim());
   const versionCode = toVersionCode(name);
-  const versionState = { versionCode, versionName: name };
+  const versionState = {
+    ...(await readVersionState()),
+    versionCode,
+    versionName: name,
+  };
+  assertMinApiVersion(versionState.minApiVersion, versionCode);
 
   await writeFile(
     VERSION_FILE,
@@ -132,7 +160,7 @@ async function writeVersionState(versionName) {
     'utf8',
   );
 
-  return { versionName: name, versionCode };
+  return versionState;
 }
 
 /** @returns {Promise<string>} */

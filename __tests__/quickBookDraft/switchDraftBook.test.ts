@@ -60,7 +60,10 @@ describe('switchQuickBookDraftBook', () => {
   it('regenerates the draft under the new book with a reset preset', async () => {
     mockGetById.mockResolvedValue(makeDraft());
 
-    await switchQuickBookDraftBook({ draftId: 'draft-1', target: familyTarget });
+    await switchQuickBookDraftBook({
+      draftId: 'draft-1',
+      target: familyTarget,
+    });
 
     expect(mockRunQuickBookDraft).toHaveBeenCalledWith({
       draftId: 'draft-1',
@@ -74,7 +77,10 @@ describe('switchQuickBookDraftBook', () => {
   it('does nothing when the draft already belongs to the target book', async () => {
     mockGetById.mockResolvedValue(makeDraft({ target: familyTarget }));
 
-    await switchQuickBookDraftBook({ draftId: 'draft-1', target: familyTarget });
+    await switchQuickBookDraftBook({
+      draftId: 'draft-1',
+      target: familyTarget,
+    });
 
     expect(mockRunQuickBookDraft).not.toHaveBeenCalled();
   });

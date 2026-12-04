@@ -45,10 +45,7 @@ export async function resolveDraftModelStatus(
               : '所选模型不支持图片输入，请重新选择。',
       };
     }
-    const apiKey = await api.credential.getKey(
-      booksId,
-      resolution.provider.id,
-    );
+    const apiKey = await api.credential.getKey(booksId, resolution.provider.id);
     if (!apiKey) {
       return { ok: false, reason: '所选提供商还没有保存 API Key。' };
     }

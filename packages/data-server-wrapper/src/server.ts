@@ -1,11 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import { API_VERSION_HEADER } from '@pennyspring/api/contract';
 import type { Api } from '@pennyspring/data';
 import { Hono } from 'hono';
 
 import { registerMediaRoutes } from './media';
+import { validateClientVersion } from './version';
 
 const AUTHORIZATION_PATTERN = /^Bearer\s+(.+)$/i;
+const MEDIA_READ_PATH_PATTERN = /^\/api\/media\/[^/]+$/;
 
 const KNOWN_GROUPS = [
   'record',
@@ -71,6 +74,18 @@ export function createServer(api2: Api, options: CreateServerOptions): Hono {
   app.use('*', async (c, next) => {
     if (!isAuthorized(c.req.header('authorization'), options.token)) {
       return c.json({ error: '访问令牌无效' }, 401);
+    }
+    await next();
+  });
+  // 缺失版本头时保持旧客户端放行；媒体 GET 豁免，让旧客户端仍能展示已有图片。
+  app.use('*', async (c, next) => {
+    const isMediaRead =
+      c.req.method === 'GET' && MEDIA_READ_PATH_PATTERN.test(c.req.path);
+    if (c.req.path.startsWith('/api/') && !isMediaRead) {
+      const rejection = validateClientVersion(c.req.header(API_VERSION_HEADER));
+      if (rejection) {
+        return c.json(rejection.body, rejection.status);
+      }
     }
     await next();
   });

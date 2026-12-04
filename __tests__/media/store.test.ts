@@ -6,6 +6,7 @@ jest.mock('@pennyspring/ui', () => {
   };
 });
 
+import version from '../../version.json';
 import { createMediaStore } from '../../src/media/store';
 
 const pickerMock = jest.requireMock('@pennyspring/ui') as {
@@ -74,7 +75,11 @@ describe('createMediaStore', () => {
       'http://host:3000/api/media/upload',
       expect.objectContaining({
         method: 'POST',
-        headers: { Authorization: `Bearer ${SERVER_TOKEN}` },
+        headers: {
+          Authorization: `Bearer ${SERVER_TOKEN}`,
+          'x-pennyspring-api-version': String(version.versionCode),
+          'x-pennyspring-version': version.versionName,
+        },
       }),
     );
     const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
