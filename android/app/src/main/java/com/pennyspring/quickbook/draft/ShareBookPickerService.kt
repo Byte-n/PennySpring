@@ -44,7 +44,11 @@ class ShareBookPickerService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         val draftId = intent?.getStringExtra(EXTRA_DRAFT_ID)?.trim().orEmpty()
         val imagePath = intent?.getStringExtra(EXTRA_IMAGE_PATH)?.trim().orEmpty()
         if (draftId.isEmpty() || imagePath.isEmpty()) {
@@ -141,11 +145,12 @@ class ShareBookPickerService : Service() {
                 isFocusableInTouchMode = true
                 addView(
                     picker,
-                    FrameLayout.LayoutParams(
-                        cardWidth(),
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                    ).apply { bottomMargin = cardBottomMargin() },
+                    FrameLayout
+                        .LayoutParams(
+                            cardWidth(),
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                        ).apply { bottomMargin = cardBottomMargin() },
                 )
             }
         val params =
@@ -162,7 +167,11 @@ class ShareBookPickerService : Service() {
             overlayView = root
             pickerView = picker
             picker.alpha = 0f
-            picker.animate().alpha(1f).setDuration(PICKER_FADE_IN_MS).start()
+            picker
+                .animate()
+                .alpha(1f)
+                .setDuration(PICKER_FADE_IN_MS)
+                .start()
             true
         } catch (error: Exception) {
             Log.w(TAG, "添加账本选择浮层失败", error)
@@ -267,8 +276,7 @@ class ShareBookPickerService : Service() {
         return (bounds.width() - dp(CARD_SIDE_MARGIN_DP * 2)).coerceAtMost(dp(CARD_MAX_WIDTH_DP))
     }
 
-    private fun cardBottomMargin(): Int =
-        dp(CARD_BOTTOM_MARGIN_DP) + systemBarHeight("navigation_bar_height")
+    private fun cardBottomMargin(): Int = dp(CARD_BOTTOM_MARGIN_DP) + systemBarHeight("navigation_bar_height")
 
     @Suppress("DEPRECATION")
     private fun screenBounds(): Rect =
