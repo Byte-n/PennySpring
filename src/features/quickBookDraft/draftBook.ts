@@ -47,3 +47,14 @@ export function isSameDraftBook(
 export function isRemoteDraftBook(target: DraftBookTarget): boolean {
   return target.kind === BOOK_TYPE.remote;
 }
+
+/** 本地与网络账本之间、或不同服务器之间切换时，媒体引用不可复用。 */
+export function isCrossServerDraftBook(
+  left: DraftBookTarget,
+  right: DraftBookTarget,
+): boolean {
+  if (left.kind !== right.kind) {
+    return true;
+  }
+  return left.kind === BOOK_TYPE.remote && left.serverUrl !== right.serverUrl;
+}

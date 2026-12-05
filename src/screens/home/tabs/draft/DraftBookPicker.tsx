@@ -16,7 +16,8 @@ import {
 } from '../../../../features/quickBookDraft/draftBook';
 import type { DraftBookOption } from '../../../../features/quickBookDraft/draftBookOptions';
 
-const SWITCH_HINT = '切换账本后会按新账本重新生成，草稿里的手工修改会被覆盖。';
+const SWITCH_HINT =
+  '切换账本会按名称匹配新账本的类型、标签和资产，匹配不到的内容留空。';
 
 const useStyles = createUseSheetStyle(token => ({
   body: {

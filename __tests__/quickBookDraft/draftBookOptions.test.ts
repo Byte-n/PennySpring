@@ -153,4 +153,20 @@ describe('loadDraftBookOptions', () => {
 
     expect(options[0]?.unavailableReason).toBe('无法连接服务器');
   });
+
+  it('skips AI model checks when the draft does not need regeneration', async () => {
+    mockGetAll.mockResolvedValue([{ id: 1, name: '默认账本' }]);
+    mockGetState.mockReturnValue({
+      refs: [{ serverUrl: 'http://server', bookId: 7 }],
+    });
+    mockGetServerToken.mockReturnValue('token');
+    mockGetRemoteApi.mockReturnValue({
+      book: { getById: jest.fn(async () => ({ id: 7, name: '旅行账本' })) },
+    });
+
+    const options = await loadDraftBookOptions({ requireModel: false });
+
+    expect(mockModelStatus).not.toHaveBeenCalled();
+    expect(options.map(option => option.unavailableReason)).toEqual(['', '']);
+  });
 });

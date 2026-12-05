@@ -312,4 +312,116 @@ describe('quick book draft cache', () => {
       status: QUICK_BOOK_DRAFT_STATUS.generating,
     });
   });
+
+  it('retargets a pending draft while keeping items and per-item attach flags', async () => {
+    const { cache, setNow } = createFixture();
+    await cache.createPlaceholder({
+      id: 'draft-1',
+      target: LOCAL_TARGET,
+      imagePath: '/tmp/a.jpg',
+    });
+    await cache.updateItems(
+      'draft-1',
+      [createDraftItem('午餐'), createDraftItem('晚餐')],
+      { assetId: 0, typeId: 10 },
+      { agentSummary: '一张餐饮截图' },
+    );
+    await cache.markReady('draft-1');
+    await cache.updateItem('draft-1', 0, { attachImage: true });
+    await cache.setConfirmAttempt('draft-1', 0, 'attempt-1');
+    await cache.setAttachmentRef('draft-1', 'media:abc.jpg');
+
+    setNow(NOW + 5_000);
+    const retargeted = await cache.retarget({
+      id: 'draft-1',
+      target: REMOTE_TARGET,
+      items: [
+        { ...createDraftItem('午餐改'), attachImage: true },
+        { ...createDraftItem('晚餐'), attachImage: false },
+      ],
+      preset: { assetId: 0, typeId: 0 },
+      resetAttachmentRef: true,
+    });
+
+    expect(retargeted.target).toEqual(REMOTE_TARGET);
+    expect(retargeted.status).toBe(QUICK_BOOK_DRAFT_STATUS.pending);
+    expect(retargeted.attachmentRef).toBe('');
+    expect(retargeted.agentSummary).toBe('一张餐饮截图');
+    expect(retargeted.createdTime).toBe(NOW);
+    expect(retargeted.updatedTime).toBe(NOW + 5_000);
+    expect(retargeted.items[0]?.remark).toBe('午餐改');
+    expect(retargeted.items[0]?.attachImage).toBe(true);
+    expect(retargeted.items[1]?.attachImage).toBe(false);
+    expect(retargeted.items[0]?.confirmAttemptId).toBeUndefined();
+  });
+
+  it('keeps the attachment ref when retargeting inside the same server', async () => {
+    const { cache } = createFixture();
+    await cache.createPlaceholder({
+      id: 'draft-1',
+      target: LOCAL_TARGET,
+      imagePath: '/tmp/a.jpg',
+    });
+    await cache.updateItems('draft-1', [createDraftItem('午餐')], {
+      assetId: 0,
+      typeId: 10,
+    });
+    await cache.markReady('draft-1');
+    await cache.setAttachmentRef('draft-1', 'media:abc.jpg');
+
+    const retargeted = await cache.retarget({
+      id: 'draft-1',
+      target: { ...LOCAL_TARGET, booksId: 4, bookName: '另一个本地账本' },
+      items: [createDraftItem('午餐')],
+      preset: { assetId: 0, typeId: 0 },
+      resetAttachmentRef: false,
+    });
+
+    expect(retargeted.attachmentRef).toBe('media:abc.jpg');
+  });
+
+  it('rejects retargeting drafts that are not pending', async () => {
+    const { cache } = createFixture();
+    await cache.createPlaceholder({
+      id: 'draft-1',
+      target: LOCAL_TARGET,
+      imagePath: '/tmp/a.jpg',
+    });
+
+    await expect(
+      cache.retarget({
+        id: 'draft-1',
+        target: REMOTE_TARGET,
+        items: [createDraftItem('午餐')],
+        preset: { assetId: 0, typeId: 0 },
+        resetAttachmentRef: true,
+      }),
+    ).rejects.toThrow('草稿状态不允许切换账本');
+  });
+
+  it('rejects retargeting a draft that already has a confirmed item', async () => {
+    const { cache } = createFixture();
+    await cache.createPlaceholder({
+      id: 'draft-1',
+      target: LOCAL_TARGET,
+      imagePath: '/tmp/a.jpg',
+    });
+    await cache.updateItems(
+      'draft-1',
+      [createDraftItem('午餐'), createDraftItem('晚餐')],
+      { assetId: 0, typeId: 10 },
+    );
+    await cache.markReady('draft-1');
+    await cache.markItemConfirmed('draft-1', 0, 88);
+
+    await expect(
+      cache.retarget({
+        id: 'draft-1',
+        target: REMOTE_TARGET,
+        items: [createDraftItem('午餐'), createDraftItem('晚餐')],
+        preset: { assetId: 0, typeId: 0 },
+        resetAttachmentRef: true,
+      }),
+    ).rejects.toThrow('草稿已有确认的记录，无法切换账本');
+  });
 });

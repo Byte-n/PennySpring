@@ -21,6 +21,7 @@ import type {
   TagPickerValue,
 } from '@pennyspring/ui';
 import {
+  QUICK_BOOK_DRAFT_STATUS,
   RECORD_TYPE_CATEGORY,
   VISIBILITY,
   type Api,
@@ -60,7 +61,10 @@ import {
 } from '../../../features/quickBookDraft/deleteDraftImages';
 import { getDraftErrorMessage } from '../../../features/quickBookDraft/errorMessage';
 import { reconcileInterruptedQuickBookDrafts } from '../../../features/quickBookDraft/reconcileInterruptedDrafts';
-import { switchQuickBookDraftBook } from '../../../features/quickBookDraft/switchDraftBook';
+import {
+  formatDraftBookSwitchMessage,
+  switchQuickBookDraftBook,
+} from '../../../features/quickBookDraft/switchDraftBook';
 import type { MediaStore } from '../../../media';
 import { ROOT_ROUTES, useNavigation } from '../../../navigation';
 import { getBookKey, useBookStore } from '../../../stores/bookStore';
@@ -70,6 +74,7 @@ import {
 } from '../../../stores/draftVersionStore';
 import { bumpRecordVersion } from '../../../stores/syncVersionStore';
 import { getPhosphorIconComponent } from '../../../constants/typeIconTree';
+import { withTimeout } from '../../../utils/withTimeout';
 import { DraftBookPicker } from './draft/DraftBookPicker';
 import { DraftListCard } from './draft/DraftListCard';
 import { DraftTypePicker } from './draft/DraftTypePicker';
@@ -110,25 +115,6 @@ const TAG_PICKER_TEXTS: TagPickerTexts = {
   loadingText: '标签加载中',
   optionsTitle: '标签',
 };
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error('目标账本连接超时')),
-      timeoutMs,
-    );
-    promise.then(
-      value => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      error => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
-}
 
 function toMapById<T extends { id: number }>(
   rows: readonly T[],
@@ -171,6 +157,7 @@ async function loadDraftTabData(
         bookApi.tag.getAll(target.booksId),
       ]),
       DRAFT_BOOK_TIMEOUT_MS,
+      '目标账本连接超时',
     );
     return {
       drafts,
@@ -209,6 +196,7 @@ export function DraftTabScreen(): React.ReactElement {
   const [bookPickerDraftId, setBookPickerDraftId] = useState<string | null>(
     null,
   );
+  const [bookPickerRequireModel, setBookPickerRequireModel] = useState(false);
   const hasFocusedRef = useRef(false);
 
   const target = useMemo(
@@ -233,16 +221,19 @@ export function DraftTabScreen(): React.ReactElement {
     data: loadedBookOptions,
     loading: isFetchingBookOptions,
     error: bookOptionsError,
-  } = useRequest(() => loadDraftBookOptions(), {
-    ready: bookPickerDraftId !== null,
-    refreshDeps: [bookPickerDraftId],
-    onError: loadError => {
-      toast.show({
-        messageText: getDraftErrorMessage(loadError, '加载账本失败'),
-        status: 'error',
-      });
+  } = useRequest(
+    () => loadDraftBookOptions({ requireModel: bookPickerRequireModel }),
+    {
+      ready: bookPickerDraftId !== null,
+      refreshDeps: [bookPickerDraftId, bookPickerRequireModel],
+      onError: loadError => {
+        toast.show({
+          messageText: getDraftErrorMessage(loadError, '加载账本失败'),
+          status: 'error',
+        });
+      },
     },
-  });
+  );
   const bookOptions = loadedBookOptions ?? EMPTY_BOOK_OPTIONS;
   const isLoadingBookOptions =
     isFetchingBookOptions ||
@@ -408,10 +399,15 @@ export function DraftTabScreen(): React.ReactElement {
         return;
       }
       setBookPickerDraftId(null);
-      toast.show({
-        messageText: `已移到《${bookTarget.bookName}》，正在重新生成`,
-      });
       switchQuickBookDraftBook({ draftId, target: bookTarget })
+        .then(result => {
+          toast.show({
+            messageText: formatDraftBookSwitchMessage(
+              bookTarget.bookName,
+              result.unmatchedItemCount,
+            ),
+          });
+        })
         .catch(switchError => {
           toast.show({
             messageText: getDraftErrorMessage(
@@ -757,7 +753,12 @@ export function DraftTabScreen(): React.ReactElement {
               onEditTime={itemIndex => handleEditTime(draft, itemIndex)}
               onEditType={itemIndex => handleEditType(draft, itemIndex)}
               onRetry={() => handleRetry(draft)}
-              onSwitchBook={() => setBookPickerDraftId(draft.id)}
+              onSwitchBook={() => {
+                setBookPickerRequireModel(
+                  draft.status === QUICK_BOOK_DRAFT_STATUS.failed,
+                );
+                setBookPickerDraftId(draft.id);
+              }}
               onToggleAttach={(itemIndex, next) =>
                 handleToggleAttach(draft, itemIndex, next)
               }

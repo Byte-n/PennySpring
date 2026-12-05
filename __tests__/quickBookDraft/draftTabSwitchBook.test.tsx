@@ -13,11 +13,13 @@ const mockLoadDraftBookOptions = jest.fn();
 const mockListDrafts = jest.fn();
 
 jest.mock('../../src/features/quickBookDraft/draftBookOptions', () => ({
-  loadDraftBookOptions: () => mockLoadDraftBookOptions(),
+  loadDraftBookOptions: (options: unknown) => mockLoadDraftBookOptions(options),
 }));
 
 jest.mock('../../src/features/quickBookDraft/switchDraftBook', () => ({
-  switchQuickBookDraftBook: jest.fn(async () => undefined),
+  switchQuickBookDraftBook: jest.fn(async () => ({
+    unmatchedItemCount: 0,
+  })),
 }));
 
 jest.mock('../../src/features/quickBookDraft/draftCacheStorage', () => ({
@@ -216,6 +218,9 @@ describe('DraftTabScreen book switch', () => {
     });
 
     expect(mockLoadDraftBookOptions).toHaveBeenCalledTimes(1);
+    expect(mockLoadDraftBookOptions).toHaveBeenCalledWith({
+      requireModel: false,
+    });
     const texts = collectTexts(renderer);
     expect(texts).toContain('记入哪个账本');
     expect(texts).toContain('备用账本');

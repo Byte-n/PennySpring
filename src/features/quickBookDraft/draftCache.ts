@@ -74,6 +74,15 @@ export interface QuickBookDraftCleanupOptions {
   isLocalBookExisting?: (booksId: number) => Promise<boolean>;
 }
 
+export interface RetargetQuickBookDraftInput {
+  id: string;
+  target: DraftBookTarget;
+  items: readonly DraftItem[];
+  preset: QuickBookDraftPreset;
+  /** 跨服务器切换时清空媒体引用，避免指向旧服务器文件。 */
+  resetAttachmentRef: boolean;
+}
+
 export interface QuickBookDraftCache {
   createPlaceholder(
     input: CreateQuickBookDraftCacheInput,
@@ -87,6 +96,7 @@ export interface QuickBookDraftCache {
     preset: QuickBookDraftPreset,
     meta?: QuickBookDraftUpdateMeta,
   ): Promise<QuickBookDraftRecord>;
+  retarget(input: RetargetQuickBookDraftInput): Promise<QuickBookDraftRecord>;
   setAgent(
     id: string,
     info: QuickBookDraftAgentInfo,
@@ -347,6 +357,48 @@ export function createQuickBookDraftCache(
           agentModelId: agent.agentModelId,
           updatedTime: now(),
         };
+      });
+    },
+
+    retarget(input) {
+      const draftId = normalizeDraftId(input.id);
+      const target = createDraftBookTarget(input.target);
+      if (input.items.some(item => item.status === 'confirmed')) {
+        throw new Error('草稿已有确认的记录，无法切换账本');
+      }
+      return runExclusive(async () => {
+        const draft = await readDraft(draftId);
+        if (draft.status !== QUICK_BOOK_DRAFT_STATUS.pending) {
+          throw new Error(`草稿状态不允许切换账本: ${draft.status}`);
+        }
+        if (draft.items.some(item => item.status === 'confirmed')) {
+          throw new Error('草稿已有确认的记录，无法切换账本');
+        }
+        const timestamp = now();
+        const items = normalizeDraftItems(
+          input.items,
+          'stored',
+          timestamp,
+          draft.attachImage,
+        ).map(item => ({
+          ...item,
+          status: 'pending' as const,
+          recordId: 0,
+          confirmAttemptId: undefined,
+        }));
+        const next: CachedQuickBookDraft = {
+          ...draft,
+          target,
+          status: QUICK_BOOK_DRAFT_STATUS.pending,
+          items,
+          preset: normalizePreset(input.preset),
+          errorText: '',
+          attachmentRef: input.resetAttachmentRef ? '' : draft.attachmentRef,
+          confirmedAt: 0,
+          updatedTime: timestamp,
+        };
+        await writeDraft(next);
+        return toRecord(next);
       });
     },
 
