@@ -327,16 +327,6 @@ export function formatTimeRangeLabel(
   return `${format(start)} – ${format(end)}`;
 }
 
-/** 分类 chip 文案：未选为「分类」，多选展示数量。 */
-export function formatCategorySummary(
-  categories: readonly RecordTypeCategoryValue[],
-): string {
-  const selected = normalizeCategories(categories);
-  if (selected.length === 0) return '分类';
-  if (selected.length === 1) return categoryLabel(selected[0]);
-  return `分类 · ${selected.length}`;
-}
-
 /** 生效条件数：时间非默认计 1，其余按已选值逐个计数。 */
 export function countActiveConditions(ui: QueryUiFilter): number {
   let count = ui.preset === DEFAULT_QUERY_PRESET ? 0 : 1;

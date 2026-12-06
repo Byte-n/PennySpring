@@ -7,7 +7,6 @@ import {
   buildConditionChips,
   countActiveConditions,
   createInitialUiFilter,
-  formatCategorySummary,
   formatTimeRangeLabel,
   parseAmountRange,
   presetRange,
@@ -363,28 +362,5 @@ describe('formatTimeRangeLabel', () => {
     });
 
     expect(formatTimeRangeLabel(filter, NOW)).toBe('2025.12.30 – 2026.01.02');
-  });
-});
-
-describe('formatCategorySummary', () => {
-  it('shows the category name for a single selection', () => {
-    expect(formatCategorySummary([RECORD_TYPE_CATEGORY.expense])).toBe('支出');
-  });
-
-  it('shows a count for multiple selections and plain label for all or none', () => {
-    expect(
-      formatCategorySummary([
-        RECORD_TYPE_CATEGORY.expense,
-        RECORD_TYPE_CATEGORY.income,
-      ]),
-    ).toBe('分类 · 2');
-    expect(
-      formatCategorySummary([
-        RECORD_TYPE_CATEGORY.expense,
-        RECORD_TYPE_CATEGORY.income,
-        RECORD_TYPE_CATEGORY.transfer,
-      ]),
-    ).toBe('分类');
-    expect(formatCategorySummary([])).toBe('分类');
   });
 });

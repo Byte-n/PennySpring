@@ -19,21 +19,17 @@ const useStyles = createUseSheetStyle(token => ({
 
 interface QueryFilterBarProps {
   timeLabelText: string;
-  categorySummaryText: string;
   isTimeActive: boolean;
-  isCategoryActive: boolean;
   activeCount: number;
   conditionChips: readonly QueryConditionChip[];
   onOpenFilter: () => void;
   onRemoveCondition: (target: QueryConditionTarget) => void;
 }
 
-/** 顶部筛选条：三个入口 chip + 可单独移除的已生效条件 chips。 */
+/** 顶部筛选条：时间与筛选两个入口 chip + 可单独移除的已生效条件 chips。 */
 export function QueryFilterBar({
   timeLabelText,
-  categorySummaryText,
   isTimeActive,
-  isCategoryActive,
   activeCount,
   conditionChips,
   onOpenFilter,
@@ -56,13 +52,6 @@ export function QueryFilterBar({
           suffix={<Icon color="tertiary" icon="caret-down" size="small" />}
           onPress={onOpenFilter}
           testID="query-filter-time"
-        />
-        <QueryChip
-          labelText={categorySummaryText}
-          selected={isCategoryActive}
-          suffix={<Icon color="tertiary" icon="caret-down" size="small" />}
-          onPress={onOpenFilter}
-          testID="query-filter-category"
         />
         <QueryChip
           labelText="筛选"

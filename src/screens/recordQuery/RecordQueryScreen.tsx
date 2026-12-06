@@ -57,10 +57,8 @@ import {
   countActiveConditions,
   createInitialUiFilter,
   DEFAULT_QUERY_PRESET,
-  formatCategorySummary,
   formatTimeRangeLabel,
   presetRange,
-  QUERY_CATEGORY_OPTIONS,
   removeQueryCondition,
   toRecordQueryFilter,
   type QueryConditionTarget,
@@ -206,7 +204,6 @@ export function RecordQueryScreen() {
   );
   const activeCount = countActiveConditions(appliedFilter);
   const timeLabelText = formatTimeRangeLabel(appliedFilter);
-  const categorySummaryText = formatCategorySummary(appliedFilter.categories);
 
   // 账本切换后，已应用筛选、浮层与详情都不能带入新账本。
   useEffect(() => {
@@ -395,12 +392,7 @@ export function RecordQueryScreen() {
     <Column style={styles.container}>
       <QueryFilterBar
         activeCount={activeCount}
-        categorySummaryText={categorySummaryText}
         conditionChips={conditionChips}
-        isCategoryActive={
-          appliedFilter.categories.length > 0 &&
-          appliedFilter.categories.length < QUERY_CATEGORY_OPTIONS.length
-        }
         isTimeActive={appliedFilter.preset !== DEFAULT_QUERY_PRESET}
         timeLabelText={timeLabelText}
         onOpenFilter={handleOpenFilter}

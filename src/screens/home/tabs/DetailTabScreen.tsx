@@ -63,7 +63,6 @@ const useStyles = createUseSheetStyle(token => ({
     paddingVertical: token.paddingLG,
   },
   filterRow: { paddingHorizontal: token.padding, paddingTop: token.paddingSM },
-  filterSegmented: { flex: 1 },
   queryEntryButton: { flexShrink: 0 },
 }));
 
@@ -233,38 +232,52 @@ export function DetailTabScreen() {
 
   return (
     <Column style={styles.container}>
-      <Row align="center" style={styles.monthBar}>
+      <Row align="center" justify="between" style={styles.monthBar}>
+        <Row align="center">
+          <Button
+            type="text"
+            size="small"
+            icon="caret-left"
+            onPress={() => moveMonth(-1)}
+          />
+          <Button
+            type="text"
+            size="small"
+            style={styles.monthLabel}
+            onPress={() => setSelectedMonth(new Date())}
+          >
+            {selectedMonth.formatDateBy('YYYY年M月')}
+          </Button>
+          <Button
+            type="text"
+            size="small"
+            icon="caret-right"
+            onPress={() => moveMonth(1)}
+          />
+          <Button
+            type="text"
+            size="small"
+            shape="round"
+            onPress={() => {
+              setSelectedMonth(new Date());
+              setActiveFilter('all');
+            }}
+          >
+            今天
+          </Button>
+        </Row>
         <Button
           type="text"
           size="small"
-          icon="caret-left"
-          onPress={() => moveMonth(-1)}
-        />
-        <Button
-          type="text"
-          size="small"
-          icon="caret-down"
-          style={styles.monthLabel}
-          onPress={() => setSelectedMonth(new Date())}
+          icon="filter"
+          style={styles.queryEntryButton}
+          onPress={() =>
+            navigation.navigate(ROOT_ROUTES.RecordQuery, {
+              initialMonth: selectedMonth.getTime(),
+            })
+          }
         >
-          {selectedMonth.formatDateBy('YYYY年M月')}
-        </Button>
-        <Button
-          type="text"
-          size="small"
-          icon="caret-right"
-          onPress={() => moveMonth(1)}
-        />
-        <Button
-          type="text"
-          size="small"
-          shape="round"
-          onPress={() => {
-            setSelectedMonth(new Date());
-            setActiveFilter('all');
-          }}
-        >
-          今天
+          更多筛选
         </Button>
       </Row>
       <ScrollView
@@ -286,34 +299,19 @@ export function DetailTabScreen() {
           onToggleHidden={() => setIsAmountHidden(value => !value)}
           records={records}
         />
-        <Row align="center" gap="small" style={styles.filterRow}>
-          <Column style={styles.filterSegmented}>
-            <Segmented
-              block
-              size="small"
-              value={activeFilter}
-              onChange={value => setActiveFilter(value as DetailFilter)}
-              options={[
-                { value: 'all', labelText: `全部 ${monthViews.length}` },
-                { value: 'expense', labelText: `支出 ${counts.expense}` },
-                { value: 'income', labelText: `收入 ${counts.income}` },
-                { value: 'transfer', labelText: `转账 ${counts.transfer}` },
-              ]}
-            />
-          </Column>
-          <Button
-            type="text"
+        <Row align="center" style={styles.filterRow}>
+          <Segmented
+            block
             size="small"
-            icon="filter"
-            style={styles.queryEntryButton}
-            onPress={() =>
-              navigation.navigate(ROOT_ROUTES.RecordQuery, {
-                initialMonth: selectedMonth.getTime(),
-              })
-            }
-          >
-            更多筛选
-          </Button>
+            value={activeFilter}
+            onChange={value => setActiveFilter(value as DetailFilter)}
+            options={[
+              { value: 'all', labelText: `全部 ${monthViews.length}` },
+              { value: 'expense', labelText: `支出 ${counts.expense}` },
+              { value: 'income', labelText: `收入 ${counts.income}` },
+              { value: 'transfer', labelText: `转账 ${counts.transfer}` },
+            ]}
+          />
         </Row>
         {activeFilter !== 'all' ? (
           <Row style={styles.filterResult}>
