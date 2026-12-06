@@ -10,12 +10,45 @@ import {
   type DetailListItem,
 } from './detailData';
 
+const PILL_RADIUS = 999;
+
 const useStyles = createUseSheetStyle(token => ({
   dayHeader: {
-    paddingHorizontal: token.paddingSM,
+    alignItems: 'center',
+    backgroundColor: token.colorBgLayout,
+    flexDirection: 'row',
+    gap: token.marginXS,
+    paddingHorizontal: token.padding,
     paddingTop: token.paddingSM,
     paddingBottom: token.paddingXS,
-    backgroundColor: token.colorBgLayout,
+  },
+  datePill: {
+    alignItems: 'center',
+    backgroundColor: token.colorBgContainer,
+    borderRadius: PILL_RADIUS,
+    flexDirection: 'row',
+    gap: token.marginXXS,
+    height: token.controlHeightXS,
+    paddingHorizontal: token.paddingXS,
+  },
+  statChip: {
+    alignItems: 'center',
+    borderRadius: PILL_RADIUS,
+    flexDirection: 'row',
+    flexShrink: 1,
+    gap: token.marginXXS / 2,
+    height: token.controlHeightXS,
+    paddingHorizontal: token.paddingXS,
+  },
+  statAmount: {
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  statChipExpense: {
+    backgroundColor: token.colorErrorBg,
+  },
+  statChipIncome: {
+    backgroundColor: token.colorSuccessBg,
   },
   card: { marginHorizontal: token.padding, padding: 0, overflow: 'hidden' },
   cardBody: { gap: 0 },
@@ -32,34 +65,52 @@ export function DayGroupHeader({ group, hidden = false }: DayGroupHeaderProps) {
   const today = isSameDay(new Date(group.dayStart), new Date());
 
   return (
-    <Row align="center" gap="small" style={styles.dayHeader}>
-      <Text size="md" weight="semibold" color="heading">
-        {group.dayStart.formatDateBy('M月D日')}
-      </Text>
-      <Text size="sm" color="tertiary">
-        {formatWeekday(group.dayStart)}
-      </Text>
-      {today ? (
-        <Text size="xs" color="primary">
-          今天
+    <Row align="center" style={styles.dayHeader}>
+      <Row align="center" style={styles.datePill}>
+        <Text size="sm" weight="semibold" color="heading">
+          {group.dayStart.formatDateBy('M月D日')}
         </Text>
-      ) : null}
+        <Text size="xs" color="tertiary">
+          {formatWeekday(group.dayStart)}
+        </Text>
+        {today ? (
+          <Text size="xs" color="primary" weight="medium">
+            今天
+          </Text>
+        ) : null}
+      </Row>
       <Column style={styles.spacer} />
       {group.summary.expense > 0 ? (
-        <Text size="xs" color="tertiary">
-          支{' '}
-          <Text size="xs" color="error">
+        <Row style={[styles.statChip, styles.statChipExpense]}>
+          <Text size="xs" color="errorText">
+            支
+          </Text>
+          <Text
+            numberOfLines={1}
+            size="xs"
+            color="errorText"
+            style={styles.statAmount}
+            weight="semibold"
+          >
             {hidden ? '••••' : formatAmount(group.summary.expense)}
           </Text>
-        </Text>
+        </Row>
       ) : null}
       {group.summary.income > 0 ? (
-        <Text size="xs" color="tertiary">
-          收{' '}
-          <Text size="xs" color="success">
+        <Row style={[styles.statChip, styles.statChipIncome]}>
+          <Text size="xs" color="successText">
+            收
+          </Text>
+          <Text
+            numberOfLines={1}
+            size="xs"
+            color="successText"
+            style={styles.statAmount}
+            weight="semibold"
+          >
             {hidden ? '••••' : formatAmount(group.summary.income)}
           </Text>
-        </Text>
+        </Row>
       ) : null}
     </Row>
   );
@@ -81,7 +132,11 @@ export function DayGroupCard({
   const styles = useStyles();
 
   return (
-    <Card style={styles.card} styles={{ body: styles.cardBody }}>
+    <Card
+      variant="elevated"
+      style={styles.card}
+      styles={{ body: styles.cardBody }}
+    >
       {group.records.map((view, index) => (
         <React.Fragment key={view.record.id}>
           {index > 0 ? <Divider spacing="none" /> : null}

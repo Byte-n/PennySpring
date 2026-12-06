@@ -19,6 +19,9 @@ const useStyles = createUseSheetStyle(
       paddingVertical: token.paddingSM,
       paddingHorizontal: token.padding,
     },
+    rootPressed: {
+      backgroundColor: token.controlItemBgHover,
+    },
     info: {
       flex: 1,
     },
@@ -30,7 +33,7 @@ const useStyles = createUseSheetStyle(
         ? token.colorSuccessBg
         : isTransfer
           ? token.colorPrimaryBg
-          : token.colorFillTertiary,
+          : token.colorErrorBg,
     },
     assetName: {
       maxWidth: token.sizeXXL * 2,
@@ -75,7 +78,13 @@ export function RecordRow({
   const isTimeMeta = metaMode === 'time';
 
   return (
-    <Pressable style={styles.root} onPress={() => onPress(view.record.id)}>
+    <Pressable
+      style={({ pressed }) => [
+        styles.root,
+        pressed ? styles.rootPressed : null,
+      ]}
+      onPress={() => onPress(view.record.id)}
+    >
       <Row align="center" gap="normal">
         <Column align="center" justify="center" style={styles.iconBox}>
           {IconComponent ? (
@@ -85,7 +94,7 @@ export function RecordRow({
                   ? token.colorSuccess
                   : isTransfer
                     ? token.colorPrimary
-                    : token.colorTextSecondary
+                    : token.colorError
               }
               size={token.fontSizeLG}
             />
