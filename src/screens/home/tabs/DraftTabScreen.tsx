@@ -9,6 +9,7 @@ import {
   DateTimePicker,
   Dialog,
   Empty,
+  Icon,
   Loading,
   Row,
   TagPicker,
@@ -208,6 +209,7 @@ export function DraftTabScreen(): React.ReactElement {
     useState<QuickBookDraftRecord | null>(null);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [isSeedingPreview, setIsSeedingPreview] = useState(false);
+  const [isBatchConfirming, setIsBatchConfirming] = useState(false);
   const [bookPickerDraftId, setBookPickerDraftId] = useState<string | null>(
     null,
   );
@@ -302,6 +304,38 @@ export function DraftTabScreen(): React.ReactElement {
     }),
     [drafts],
   );
+  const batchStats = useMemo(() => {
+    const types = data?.types ?? EMPTY_TYPE_MAP;
+    let pendingCount = 0;
+    let confirmableCount = 0;
+    drafts.forEach(draft => {
+      if (draft.status !== QUICK_BOOK_DRAFT_STATUS.pending) {
+        return;
+      }
+      draft.items.forEach(item => {
+        if (item.status === 'confirmed') {
+          return;
+        }
+        pendingCount += 1;
+        if (isDraftItemComplete(item, types.get(item.typeId), draft.booksId)) {
+          confirmableCount += 1;
+        }
+      });
+    });
+    return { pendingCount, confirmableCount };
+  }, [data?.types, drafts]);
+  const batchConfirmLabel =
+    batchStats.confirmableCount === batchStats.pendingCount
+      ? '全部记账'
+      : `仅记 ${batchStats.confirmableCount} 笔`;
+  const batchConfirmDisabled =
+    isBatchConfirming ||
+    batchStats.confirmableCount === 0 ||
+    data === undefined ||
+    !data.isBookAvailable ||
+    busyDraftIds.size > 0 ||
+    confirming !== null ||
+    retryingId !== null;
 
   const tagEditDraft = findEditItem(drafts, tagEdit);
   const tagEditItem =
@@ -411,7 +445,6 @@ export function DraftTabScreen(): React.ReactElement {
       if (busyDraftIds.has(draft.id)) {
         return;
       }
-      markDraftBusy(draft.id, true);
       try {
         const updatedItem = await quickBookDraftCache.updateItem(
           draft.id,
@@ -427,11 +460,9 @@ export function DraftTabScreen(): React.ReactElement {
           ),
           status: 'error',
         });
-      } finally {
-        markDraftBusy(draft.id, false);
       }
     },
-    [busyDraftIds, markDraftBusy, replaceItem, toast],
+    [busyDraftIds, replaceItem, toast],
   );
 
   const handleRetry = useCallback(
@@ -747,6 +778,114 @@ export function DraftTabScreen(): React.ReactElement {
     [busyDraftIds, confirming, data, markDraftBusy, refresh, toast],
   );
 
+  const handleConfirmAll = useCallback(async (): Promise<void> => {
+    if (isBatchConfirming || data === undefined) {
+      return;
+    }
+    const { bookApi, media, types } = data;
+    if (!data.isBookAvailable || bookApi === null || media === null) {
+      toast.show({
+        messageText: '目标账本当前不可用，请联网或切换账本后重试',
+        status: 'error',
+      });
+      return;
+    }
+
+    const targets: {
+      draft: QuickBookDraftRecord;
+      itemIndex: number;
+      type: TypeRow;
+    }[] = [];
+    drafts.forEach(draft => {
+      if (draft.status !== QUICK_BOOK_DRAFT_STATUS.pending) {
+        return;
+      }
+      draft.items.forEach((item, itemIndex) => {
+        if (item.status === 'confirmed') {
+          return;
+        }
+        const type = types.get(item.typeId);
+        if (
+          type === undefined ||
+          !isDraftItemComplete(item, type, draft.booksId)
+        ) {
+          return;
+        }
+        targets.push({ draft, itemIndex, type });
+      });
+    });
+    if (targets.length === 0) {
+      return;
+    }
+
+    const draftIds = new Set(targets.map(entry => entry.draft.id));
+    draftIds.forEach(draftId => markDraftBusy(draftId, true));
+    setIsBatchConfirming(true);
+    const confirmedDraftIds = new Set<string>();
+    let successCount = 0;
+    let failureCount = 0;
+    try {
+      for (const entry of targets) {
+        const item = entry.draft.items[entry.itemIndex];
+        if (item === undefined) {
+          failureCount += 1;
+          continue;
+        }
+        try {
+          const input = buildDraftConfirmInput({
+            item,
+            type: entry.type,
+            booksId: entry.draft.booksId,
+          });
+          await confirmQuickBookDraftItem({
+            draftId: entry.draft.id,
+            itemIndex: entry.itemIndex,
+            target: entry.draft.target,
+            bookApi,
+            media,
+            input,
+          });
+          successCount += 1;
+          confirmedDraftIds.add(entry.draft.id);
+        } catch {
+          failureCount += 1;
+        }
+      }
+
+      if (successCount > 0) {
+        bumpRecordVersion();
+        bumpDraftVersion();
+        setTagEdit(null);
+        setTagDraftIds([]);
+        setTypeEdit(null);
+        setAmountEdit(null);
+        setTimeEdit(null);
+        setAssetEdit(null);
+        for (const draftId of confirmedDraftIds) {
+          await deleteDraftImageIfConfirmed(draftId).catch(() => undefined);
+        }
+        await refresh();
+      }
+    } finally {
+      draftIds.forEach(draftId => markDraftBusy(draftId, false));
+      setIsBatchConfirming(false);
+    }
+
+    if (successCount === 0) {
+      toast.show({
+        messageText: '记账失败，请稍后重试',
+        status: 'error',
+      });
+    } else if (failureCount > 0) {
+      toast.show({
+        messageText: `已记账 ${successCount} 笔，${failureCount} 笔失败`,
+        status: 'error',
+      });
+    } else {
+      toast.show({ messageText: `已记账 ${successCount} 笔` });
+    }
+  }, [data, drafts, isBatchConfirming, markDraftBusy, refresh, toast]);
+
   const handleOpenForm = useCallback(
     (draft: QuickBookDraftRecord, itemIndex: number): void => {
       navigation.navigate(ROOT_ROUTES.AddRecord, {
@@ -859,14 +998,36 @@ export function DraftTabScreen(): React.ReactElement {
 
     return (
       <>
-        <Row align="baseline" justify="between" style={styles.summary}>
-          <Text color="tertiary" size="xs">
-            {`${summary.draftCount} 个草稿`}
-          </Text>
-          {summary.itemCount > 0 ? (
-            <Text color="tertiary" size="xs" style={styles.num}>
-              {`共 ${summary.itemCount} 笔`}
+        <Row align="center" justify="between" style={styles.overview}>
+          <Row align="center" gap="small" style={styles.overviewInfo}>
+            <Column
+              align="center"
+              justify="center"
+              style={styles.overviewBadge}
+            >
+              <Icon color="primary" icon="list" size="large" />
+            </Column>
+            <Text
+              color="heading"
+              numberOfLines={1}
+              size="sm"
+              style={styles.overviewTitle}
+              weight="semibold"
+            >
+              {`${summary.draftCount} 个草稿共 ${summary.itemCount} 笔`}
             </Text>
+          </Row>
+          {batchStats.pendingCount > 0 ? (
+            <Button
+              disabled={batchConfirmDisabled}
+              icon="check"
+              loading={isBatchConfirming}
+              onPress={handleConfirmAll}
+              size="small"
+              type="primary"
+            >
+              {batchConfirmLabel}
+            </Button>
           ) : null}
         </Row>
         {drafts.map(draft => {

@@ -123,9 +123,6 @@ function ItemTags({
       </Text>
     ) : (
       <>
-        <Text color="tertiary" size="xs">
-          标签
-        </Text>
         {tags.map(tag => (
           <Row key={tag.id} style={styles.tagChip}>
             <Text
@@ -216,6 +213,15 @@ export function DraftItemRow({
       : firstFill === 'amount'
         ? onEditAmount
         : onEditType;
+  const amountColor = amountMissing
+    ? 'warningText'
+    : isConfirmed
+      ? 'tertiary'
+      : isTransfer
+        ? 'primaryText'
+        : isTypeValid && type.typeCategory === RECORD_TYPE_CATEGORY.income
+          ? 'successText'
+          : 'heading';
 
   const assetName = assetMap.get(item.assetId)?.name ?? item.assetName;
   const intoAssetName =
@@ -232,9 +238,9 @@ export function DraftItemRow({
     }
   }
 
-  // 资产（或转账流向）与时间同处一行：资产居左，时间居右。
+  // 资产（或转账流向）与标签同处一行：资产居左，标签与编辑入口居右。
   const assetNode: React.ReactNode = isTransfer ? (
-    <Row align="center" gap="small" style={styles.assetRoute}>
+    <Row align="center" gap="small" style={styles.assetLine}>
       {assetName && item.assetId > 0 ? (
         <Text
           color="secondary"
@@ -275,7 +281,7 @@ export function DraftItemRow({
     <Text
       color="secondary"
       numberOfLines={1}
-      size="xs"
+      size="sm"
       style={styles.assetText}
     >
       {assetName || '未关联资产'}
@@ -341,52 +347,18 @@ export function DraftItemRow({
 
   return (
     <Column style={[styles.itemBlock, isFirst ? null : styles.itemDivider]}>
-      {/* 主行：左侧金额，中间类型/时间，右侧带图与操作 */}
-      <Row align="stretch" gap="small" style={styles.itemMain}>
-        {amountMissing ? (
-          isConfirmed ? (
-            <Column justify="center" style={styles.itemAmount}>
-              <Text
-                color="warningText"
-                numberOfLines={1}
-                size="xl"
-                style={styles.num}
-                weight="semibold"
-              >
-                {formatDraftAmount(0)}
-              </Text>
-            </Column>
-          ) : (
-            <Pressable
-              disabled={chipsDisabled}
-              hitSlop={CHIP_HIT_SLOP}
-              onPress={onEditAmount}
-              style={({ pressed }) => [
-                styles.itemAmount,
-                pressed && !chipsDisabled ? styles.textPressed : null,
-              ]}
-            >
-              <Text
-                color="warningText"
-                numberOfLines={1}
-                size="xl"
-                style={styles.num}
-                weight="semibold"
-              >
-                {formatDraftAmount(0)}
-              </Text>
-            </Pressable>
-          )
-        ) : isConfirmed ? (
+      {/* 主行：左侧金额，中间类型与时间上下排列，右侧带图与操作 */}
+      <Row align="center" gap="small" style={styles.itemMain}>
+        {isConfirmed ? (
           <Column justify="center" style={styles.itemAmount}>
             <Text
-              color="tertiary"
+              color={amountColor}
               numberOfLines={1}
               size="xl"
               style={styles.num}
               weight="semibold"
             >
-              {formatDraftAmount(item.amountCents)}
+              {formatDraftAmount(amountMissing ? 0 : item.amountCents)}
             </Text>
           </Column>
         ) : (
@@ -400,13 +372,13 @@ export function DraftItemRow({
             ]}
           >
             <Text
-              color="heading"
+              color={amountColor}
               numberOfLines={1}
               size="xl"
               style={styles.num}
               weight="semibold"
             >
-              {formatDraftAmount(item.amountCents)}
+              {formatDraftAmount(amountMissing ? 0 : item.amountCents)}
             </Text>
           </Pressable>
         )}
@@ -449,6 +421,27 @@ export function DraftItemRow({
               onPress={onEditType}
             />
           )}
+          {timeText ? (
+            isConfirmed ? (
+              <Text color="tertiary" size="xs" style={styles.itemTime}>
+                {timeText}
+              </Text>
+            ) : (
+              <Pressable
+                disabled={chipsDisabled}
+                hitSlop={CHIP_HIT_SLOP}
+                onPress={onEditTime}
+                style={({ pressed }) => [
+                  styles.timePressable,
+                  pressed && !chipsDisabled ? styles.textPressed : null,
+                ]}
+              >
+                <Text color="tertiary" size="xs" style={styles.itemTime}>
+                  {timeText}
+                </Text>
+              </Pressable>
+            )
+          ) : null}
         </Column>
         <Row align="center" gap="small" style={styles.itemRight}>
           {isConfirmed ? (
@@ -464,6 +457,7 @@ export function DraftItemRow({
               onPress={() => onToggleAttach(!attachImage)}
               style={({ pressed }) => [
                 styles.iconButton,
+                attachImage ? styles.iconButtonActive : null,
                 pressed && !chipsDisabled ? styles.iconButtonPressed : null,
               ]}
             >
@@ -495,61 +489,31 @@ export function DraftItemRow({
         </Row>
       </Row>
 
-      {/* 资产与时间同行，左右布局，位于标签行之上 */}
-      <Row
-        align="center"
-        gap="small"
-        justify="between"
-        style={styles.itemAssetLine}
-      >
+      {/* 次行：资产与标签/编辑入口同行，保持条目紧凑 */}
+      <Row align="center" gap="small" style={styles.metaRow}>
         {assetNode}
-        {timeText ? (
-          isConfirmed ? (
-            <Text color="tertiary" size="xs" style={styles.itemTime}>
-              {timeText}
-            </Text>
-          ) : (
-            <Pressable
-              disabled={chipsDisabled}
-              hitSlop={CHIP_HIT_SLOP}
-              onPress={onEditTime}
-              style={({ pressed }) => [
-                styles.timePressable,
-                pressed && !chipsDisabled ? styles.textPressed : null,
-              ]}
-            >
-              <Text color="tertiary" size="xs" style={styles.itemTime}>
-                {timeText}
-              </Text>
-            </Pressable>
-          )
-        ) : null}
-      </Row>
-
-      {isConfirmed && visibleTags.length === 0 ? null : (
-        <Row align="center" gap="small" style={styles.itemToolbar}>
-          <ItemTags
+        <Column style={styles.metaSpacer} />
+        <ItemTags
+          disabled={chipsDisabled}
+          extraCount={extraTagCount}
+          isReadonly={isConfirmed}
+          onPress={onEditTags}
+          tags={visibleTags}
+        />
+        {isConfirmed ? null : (
+          <Pressable
             disabled={chipsDisabled}
-            extraCount={extraTagCount}
-            isReadonly={isConfirmed}
-            onPress={onEditTags}
-            tags={visibleTags}
-          />
-          {isConfirmed ? null : (
-            <Pressable
-              disabled={chipsDisabled}
-              hitSlop={CHIP_HIT_SLOP}
-              onPress={onEdit}
-              style={({ pressed }) => [
-                styles.iconButton,
-                pressed && !chipsDisabled ? styles.iconButtonPressed : null,
-              ]}
-            >
-              <Icon color="tertiary" icon="edit" size="small" />
-            </Pressable>
-          )}
-        </Row>
-      )}
+            hitSlop={CHIP_HIT_SLOP}
+            onPress={onEdit}
+            style={({ pressed }) => [
+              styles.iconButton,
+              pressed && !chipsDisabled ? styles.iconButtonPressed : null,
+            ]}
+          >
+            <Icon color="tertiary" icon="edit" size="small" />
+          </Pressable>
+        )}
+      </Row>
 
       {metaNodes.length > 0 ? (
         <Row align="center" gap="small" style={styles.itemMeta}>

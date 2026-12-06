@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
+import { BookOpenIcon } from 'phosphor-react-native';
 import {
   Button,
   Column,
@@ -51,6 +52,17 @@ interface DraftListCardProps {
   onConfirm: (itemIndex: number) => void;
 }
 
+type TotalTone = 'error' | 'success' | 'primary';
+
+const TOTAL_TONE_LABEL_COLOR: Record<
+  TotalTone,
+  'errorText' | 'successText' | 'primaryText'
+> = {
+  error: 'errorText',
+  success: 'successText',
+  primary: 'primaryText',
+};
+
 export function DraftListCard({
   draft,
   bookName,
@@ -98,6 +110,35 @@ export function DraftListCard({
         : isConfirmed
           ? `全部完成 ${itemCount}/${itemCount}`
           : `已记账 ${draft.confirmedCount}/${itemCount}`;
+  const hasProgress = isConfirmed || draft.confirmedCount > 0;
+  const progressPillStyle = isFailed
+    ? styles.statusPillError
+    : isGenerating
+      ? styles.statusPillInfo
+      : hasProgress
+        ? styles.statusPillSuccess
+        : styles.statusPillMuted;
+  const progressDotStyle = isFailed
+    ? styles.statusDotError
+    : isGenerating
+      ? styles.statusDotInfo
+      : hasProgress
+        ? styles.statusDotSuccess
+        : styles.statusDotMuted;
+  const accentStyle = isFailed
+    ? styles.cardAccentError
+    : isGenerating
+      ? styles.cardAccentInfo
+      : hasProgress
+        ? styles.cardAccentSuccess
+        : styles.cardAccentPrimary;
+  const progressTextColor = isFailed
+    ? 'errorText'
+    : isGenerating
+      ? 'infoText'
+      : hasProgress
+        ? 'successText'
+        : 'tertiary';
   const showImage = !isFailed && draft.imagePath !== '';
   const images = useMemo(
     () => (draft.imagePath === '' ? [] : [{ uri: draft.imagePath }]),
@@ -111,29 +152,38 @@ export function DraftListCard({
   function addTotal(
     label: string,
     cents: number,
+    tone: TotalTone,
     note?: string,
     key?: string,
   ): void {
     if (cents <= 0) {
       return;
     }
-    if (totalNodes.length > 0) {
-      totalNodes.push(
-        <Text color="quaternary" key={`total-sep-${key}`} size="xs">
-          ·
-        </Text>,
-      );
-    }
     totalNodes.push(
-      <Row key={`total-${key}`} style={styles.totalItem}>
-        <Text color="secondary" size="xs">
+      <Row
+        key={`total-${key}`}
+        style={[
+          styles.totalItem,
+          tone === 'error'
+            ? styles.totalItemExpense
+            : tone === 'success'
+              ? styles.totalItemIncome
+              : styles.totalItemTransfer,
+        ]}
+      >
+        <Text color={TOTAL_TONE_LABEL_COLOR[tone]} size="xs">
           {label}
         </Text>
-        <Text size="sm" style={styles.totalAmount} weight="semibold">
+        <Text
+          color={tone}
+          size="sm"
+          style={styles.totalAmount}
+          weight="semibold"
+        >
           {formatDraftAmount(cents)}
         </Text>
         {note ? (
-          <Text color="tertiary" size="xs" style={styles.totalNote}>
+          <Text color="quaternary" size="xs" style={styles.totalNote}>
             {note}
           </Text>
         ) : null}
@@ -141,48 +191,66 @@ export function DraftListCard({
     );
   }
 
-  addTotal('支出合计', totals.expenseCents, undefined, 'expense');
-  addTotal('收入合计', totals.incomeCents, undefined, 'income');
-  addTotal('转账', totals.transferCents, '（不计收支）', 'transfer');
+  addTotal('支出合计', totals.expenseCents, 'error', undefined, 'expense');
+  addTotal('收入合计', totals.incomeCents, 'success', undefined, 'income');
+  addTotal('转账', totals.transferCents, 'primary', '（不计收支）', 'transfer');
 
   const showTotals = !isFailed && !isGenerating && itemCount > 1;
 
   return (
     <Column style={styles.card} testID={`draft-card-${draft.id}`}>
-      <Row align="center" gap="small" justify="between">
-        <Row align="baseline" gap="small" style={styles.metaText}>
-          <Pressable
-            accessibilityLabel={
-              canSwitchBook ? `更换账本，当前记入${bookName}` : undefined
-            }
-            accessibilityRole={canSwitchBook ? 'button' : undefined}
-            disabled={!canSwitchBook}
-            hitSlop={BOOK_SWITCH_HIT_SLOP}
-            onPress={onSwitchBook}
-            style={styles.bookSwitch}
-          >
-            <Row style={styles.bookSwitchContent}>
-              <Text
-                color={isBookMissing ? 'warningText' : 'heading'}
-                numberOfLines={1}
-                size="md"
-                style={styles.bookName}
-                weight="semibold"
-              >
-                {bookName}
-              </Text>
-              {canSwitchBook ? (
-                <Icon color="tertiary" icon="caret-down" size="small" />
-              ) : null}
-            </Row>
-          </Pressable>
-          <Text color="tertiary" size="xs" style={styles.cardTime}>
-            {formatDraftTimestamp(displayTime)}
-          </Text>
+      <Row style={[styles.cardAccent, accentStyle]} />
+      <Row align="center" justify="between" style={styles.cardHeader}>
+        <Row align="center" gap="small" style={styles.headerLeft}>
+          <Column align="center" justify="center" style={styles.bookBadge}>
+            <Icon
+              color="primary"
+              icon={BookOpenIcon}
+              size="normal"
+              weight="duotone"
+            />
+          </Column>
+          <Column style={styles.headerMain}>
+            <Pressable
+              accessibilityLabel={
+                canSwitchBook ? `更换账本，当前记入${bookName}` : undefined
+              }
+              accessibilityRole={canSwitchBook ? 'button' : undefined}
+              disabled={!canSwitchBook}
+              hitSlop={BOOK_SWITCH_HIT_SLOP}
+              onPress={onSwitchBook}
+              style={styles.bookSwitch}
+            >
+              <Row style={styles.bookSwitchContent}>
+                <Text
+                  color={isBookMissing ? 'warningText' : 'heading'}
+                  numberOfLines={1}
+                  size="md"
+                  style={styles.bookName}
+                  weight="semibold"
+                >
+                  {bookName}
+                </Text>
+                {canSwitchBook ? (
+                  <Icon color="tertiary" icon="caret-down" size="small" />
+                ) : null}
+              </Row>
+            </Pressable>
+            <Text color="tertiary" size="xs">
+              {formatDraftTimestamp(displayTime)}
+            </Text>
+          </Column>
         </Row>
-        <Row align="center" gap="small" style={styles.cardMetaRight}>
+        <Row align="center" gap="small" style={styles.headerActions}>
+          <Row align="center" style={[styles.statusPill, progressPillStyle]}>
+            <Row style={[styles.statusDot, progressDotStyle]} />
+            <Text color={progressTextColor} size="xs" weight="medium">
+              {progressText}
+            </Text>
+          </Row>
           {showImage ? (
             <Pressable
+              accessibilityLabel="查看原图"
               hitSlop={IMAGE_BUTTON_HIT_SLOP}
               onPress={() => setPreviewOpen(true)}
               style={({ pressed }) => [
@@ -196,23 +264,31 @@ export function DraftListCard({
               </Text>
             </Pressable>
           ) : null}
-          <Text
-            color={isFailed ? 'errorText' : 'tertiary'}
-            size="xs"
-            style={styles.progress}
-          >
-            {progressText}
-          </Text>
         </Row>
       </Row>
 
       {isFailed ? (
-        <Text color="secondary" numberOfLines={2} size="sm">
-          {draft.errorText || '未能生成草稿，可重试或丢弃。'}
-        </Text>
+        <Row align="center" style={styles.errorStrip}>
+          <Icon color="errorText" icon="warning" size="small" />
+          <Text
+            color="errorText"
+            numberOfLines={2}
+            size="sm"
+            style={styles.errorText}
+          >
+            {draft.errorText || '未能生成草稿，可重试或丢弃。'}
+          </Text>
+        </Row>
       ) : null}
 
-      {isGenerating ? <Loading size="small" /> : null}
+      {isGenerating ? (
+        <Row align="center" style={styles.generatingRow}>
+          <Loading size="small" />
+          <Text color="tertiary" size="xs">
+            正在识别截图内容
+          </Text>
+        </Row>
+      ) : null}
 
       {isPending ? (
         <Column style={styles.items}>
@@ -244,16 +320,14 @@ export function DraftListCard({
       ) : null}
 
       {showTotals ? (
-        <Row align="baseline" style={styles.totalRow}>
-          <Row align="baseline" style={styles.totalItems}>
-            {totalNodes.length > 0 ? (
-              totalNodes
-            ) : (
-              <Text color="tertiary" size="xs">
-                合计待补全
-              </Text>
-            )}
-          </Row>
+        <Row align="baseline" style={styles.totalStrip}>
+          {totalNodes.length > 0 ? (
+            totalNodes
+          ) : (
+            <Text color="tertiary" size="xs">
+              合计待补全
+            </Text>
+          )}
         </Row>
       ) : null}
 
