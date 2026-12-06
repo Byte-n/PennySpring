@@ -17,10 +17,6 @@ import { ThemeProvider } from '@pennyspring/ui';
 import { DraftListCard } from '../../src/screens/home/tabs/draft/DraftListCard';
 import { DraftTypePicker } from '../../src/screens/home/tabs/draft/DraftTypePicker';
 
-jest.mock('../../src/features/quickBookDraft/draftProgress', () => ({
-  useQuickBookDraftProgress: () => ({ parts: [], updatedTime: 0 }),
-}));
-
 const NOW = new Date(2026, 10, 4, 12, 34).getTime();
 
 function createType(overrides: Partial<TypeRow> = {}): TypeRow {
@@ -123,7 +119,10 @@ function createDraft(items: DraftItem[]): QuickBookDraftRow {
   };
 }
 
-function renderCard(items: DraftItem[]): TestRenderer.ReactTestRenderer {
+function renderCard(
+  items: DraftItem[],
+  onEditAsset: (itemIndex: number, role: 'from' | 'to') => void = jest.fn(),
+): TestRenderer.ReactTestRenderer {
   const typeMap = new Map(TYPES.map(type => [type.id, type]));
   const tagMap = new Map(TAGS.map(tag => [tag.id, tag]));
   let renderer: TestRenderer.ReactTestRenderer;
@@ -142,6 +141,7 @@ function renderCard(items: DraftItem[]): TestRenderer.ReactTestRenderer {
           onDiscard={jest.fn()}
           onEdit={jest.fn()}
           onEditAmount={jest.fn()}
+          onEditAsset={onEditAsset}
           onEditTags={jest.fn()}
           onEditTime={jest.fn()}
           onEditType={jest.fn()}
@@ -189,11 +189,34 @@ describe('DraftListCard', () => {
     expect(texts).toContain('公司');
     expect(texts).toContain('+1');
     expect(texts).toContain('已记账');
-    expect(texts).toContain('已带图');
     expect(texts).toContain('支出合计');
     expect(texts).toContain('¥24.00');
-    expect(texts).toContain('另有 1 笔金额待确认');
-    expect(texts).toContain('小票金额被遮挡');
+    expect(texts).not.toContain('识别到 2 笔支出，其中 1 笔金额待确认');
+    expect(texts).not.toContain('小票金额被遮挡');
+  });
+
+  it('opens quick asset selection when the asset is missing', () => {
+    const onEditAsset = jest.fn();
+    const renderer = renderCard(
+      [createItem({ assetId: 0, assetName: '' })],
+      onEditAsset,
+    );
+
+    const chipText = renderer.root
+      .findAllByType(RNText)
+      .find(node => node.props.children === '+ 选择资产');
+    expect(chipText).toBeDefined();
+
+    let node = chipText?.parent ?? null;
+    while (node !== null && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).not.toBeNull();
+
+    act(() => {
+      node?.props.onPress();
+    });
+    expect(onEditAsset).toHaveBeenCalledWith(0, 'from');
   });
 
   it('shows category tabs and parent types in the type picker', () => {
@@ -236,6 +259,6 @@ describe('DraftListCard', () => {
     expect(texts).toContain('报销到账');
     expect(texts).toContain('需关联支出');
     expect(texts).toContain('去关联');
-    expect(texts).toContain('退款/报销类收入必须关联一笔支出');
+    expect(texts).not.toContain('退款/报销类收入必须关联一笔支出');
   });
 });

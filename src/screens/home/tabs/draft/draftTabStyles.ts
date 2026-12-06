@@ -9,7 +9,7 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
   },
   content: {
     flexGrow: 1,
-    gap: token.marginSM,
+    gap: token.marginXS,
     padding: token.padding,
     paddingBottom: token.paddingXL,
   },
@@ -30,12 +30,13 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
     borderColor: token.colorSplit,
     ...toShadowStyle(token.boxShadowTertiary),
   },
-  cardMeta: {
-    alignItems: 'baseline',
-  },
   metaText: {
     flexShrink: 1,
     minWidth: 0,
+  },
+  cardMetaRight: {
+    alignItems: 'center',
+    flexShrink: 0,
   },
   bookSwitch: {
     flexShrink: 1,
@@ -57,14 +58,6 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
   progress: {
     flexShrink: 0,
   },
-  summaryRow: {
-    alignItems: 'flex-start',
-    gap: token.marginXS,
-  },
-  summaryText: {
-    flex: 1,
-    minWidth: 0,
-  },
   imageButton: {
     alignItems: 'center',
     backgroundColor: token.colorFillQuaternary,
@@ -82,27 +75,55 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
     gap: token.marginXXS,
   },
   itemBlock: {
-    gap: token.marginXXS / 2,
+    gap: token.marginXXS,
     paddingVertical: token.paddingXXS,
   },
   itemDivider: {
     borderTopWidth: token.lineWidth,
     borderTopColor: token.colorSplit,
   },
-  itemRow: {
-    alignItems: 'center',
+  itemMain: {
+    alignItems: 'stretch',
   },
-  itemCopy: {
+  itemAmount: {
+    alignSelf: 'stretch',
+    flexShrink: 0,
+    justifyContent: 'center',
+  },
+  itemInfo: {
     flex: 1,
     minWidth: 0,
-    alignItems: 'center',
-  },
-  itemType: {
-    flexShrink: 1,
   },
   itemRight: {
     flexShrink: 0,
+  },
+  itemType: {
+    flexShrink: 1,
+    includeFontPadding: false,
+    lineHeight: token.fontSize,
+  },
+  itemTime: {
+    includeFontPadding: false,
+    lineHeight: token.fontSizeXS,
+  },
+  confirmedHint: {
     alignItems: 'center',
+    flexDirection: 'row',
+    gap: token.marginXXS / 2,
+  },
+  assetRoute: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  assetText: {
+    flexShrink: 1,
+    minWidth: 0,
+    includeFontPadding: false,
+    lineHeight: token.fontSizeXS,
+  },
+  timePressable: {
+    flexShrink: 0,
   },
   num: {
     fontVariant: ['tabular-nums'],
@@ -111,35 +132,22 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
     flexShrink: 1,
     minWidth: 0,
   },
-  amountPressable: {
-    flexShrink: 0,
-    minWidth: 0,
-  },
   textPressed: {
     opacity: token.opacityLoading,
-  },
-  timeChip: {
-    alignItems: 'center',
-    backgroundColor: token.colorFillQuaternary,
-    borderRadius: token.borderRadius,
-    flexShrink: 0,
-    height: token.controlHeightXS,
-    justifyContent: 'center',
-    paddingHorizontal: token.paddingXXS,
-  },
-  timeChipPressed: {
-    backgroundColor: token.colorFillTertiary,
   },
   itemMeta: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'nowrap',
     gap: token.marginXXS,
-    marginTop: token.marginXXS / 2,
     overflow: 'hidden',
   },
-  metaAsset: {
-    flexShrink: 0,
+  itemAssetLine: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: token.marginXXS,
+    justifyContent: 'space-between',
+    minWidth: 0,
   },
   metaCharge: {
     flexShrink: 0,
@@ -160,8 +168,7 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
   itemToolbar: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: token.marginXS,
-    marginTop: token.marginXXS,
+    gap: token.marginXXS,
     minWidth: 0,
   },
   itemTags: {
@@ -213,16 +220,6 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
   missChipPressed: {
     backgroundColor: token.colorWarningBgHover,
   },
-  warningRow: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: token.marginXXS / 2,
-    marginTop: token.marginXXS,
-  },
-  warningText: {
-    flex: 1,
-    minWidth: 0,
-  },
   totalRow: {
     alignItems: 'baseline',
     borderTopColor: token.colorSplit,
@@ -250,12 +247,6 @@ export const useDraftTabStyles = createUseSheetStyle(token => ({
   },
   totalNote: {
     flexShrink: 0,
-  },
-  attachStatic: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexShrink: 0,
-    gap: token.marginXXS / 2,
   },
   actions: {
     alignItems: 'center',

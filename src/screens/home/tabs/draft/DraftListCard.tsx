@@ -20,11 +20,8 @@ import {
 import {
   formatDraftAmount,
   formatDraftTimestamp,
-  isAbsorptionDraftType,
   summarizeDraftTotals,
 } from '../../../../features/quickBookDraft/draftLogic';
-import { useQuickBookDraftProgress } from '../../../../features/quickBookDraft/draftProgress';
-import { DraftAgentStream } from './DraftAgentStream';
 import { DraftItemRow } from './DraftItemRow';
 import { useDraftTabStyles } from './draftTabStyles';
 
@@ -48,6 +45,7 @@ interface DraftListCardProps {
   onEditAmount: (itemIndex: number) => void;
   onEditTags: (itemIndex: number) => void;
   onEditTime: (itemIndex: number) => void;
+  onEditAsset: (itemIndex: number, role: 'from' | 'to') => void;
   onToggleAttach: (itemIndex: number, next: boolean) => void;
   onEdit: (itemIndex: number) => void;
   onConfirm: (itemIndex: number) => void;
@@ -70,12 +68,12 @@ export function DraftListCard({
   onEditAmount,
   onEditTags,
   onEditTime,
+  onEditAsset,
   onToggleAttach,
   onEdit,
   onConfirm,
 }: DraftListCardProps): React.ReactElement {
   const styles = useDraftTabStyles();
-  const progress = useQuickBookDraftProgress(draft.id);
   const [previewOpen, setPreviewOpen] = useState(false);
   const isFailed = draft.status === QUICK_BOOK_DRAFT_STATUS.failed;
   const isGenerating = draft.status === QUICK_BOOK_DRAFT_STATUS.generating;
@@ -101,7 +99,6 @@ export function DraftListCard({
           ? `全部完成 ${itemCount}/${itemCount}`
           : `已记账 ${draft.confirmedCount}/${itemCount}`;
   const showImage = !isFailed && draft.imagePath !== '';
-  const showSummary = !isFailed && draft.agentSummary !== '';
   const images = useMemo(
     () => (draft.imagePath === '' ? [] : [{ uri: draft.imagePath }]),
     [draft.imagePath],
@@ -110,16 +107,6 @@ export function DraftListCard({
     () => summarizeDraftTotals(draft.items, typeMap, draft.booksId),
     [draft.booksId, draft.items, typeMap],
   );
-  const absorptionCount = useMemo(
-    () =>
-      draft.items.filter(
-        item =>
-          item.status !== 'confirmed' &&
-          isAbsorptionDraftType(typeMap.get(item.typeId)),
-      ).length,
-    [draft.items, typeMap],
-  );
-
   const totalNodes: React.ReactNode[] = [];
   function addTotal(
     label: string,
@@ -158,26 +145,11 @@ export function DraftListCard({
   addTotal('收入合计', totals.incomeCents, undefined, 'income');
   addTotal('转账', totals.transferCents, '（不计收支）', 'transfer');
 
-  const pendingNotes: string[] = [];
-  if (totals.pendingAmountCount > 0) {
-    pendingNotes.push(`${totals.pendingAmountCount} 笔金额待确认`);
-  }
-  if (totals.unclassifiedCount > 0) {
-    pendingNotes.push(`${totals.unclassifiedCount} 笔类型待确认`);
-  }
-  if (absorptionCount > 0) {
-    pendingNotes.push(`${absorptionCount} 笔需关联支出`);
-  }
   const showTotals = !isFailed && !isGenerating && itemCount > 1;
 
   return (
     <Column style={styles.card} testID={`draft-card-${draft.id}`}>
-      <Row
-        align="baseline"
-        gap="small"
-        justify="between"
-        style={styles.cardMeta}
-      >
+      <Row align="center" gap="small" justify="between">
         <Row align="baseline" gap="small" style={styles.metaText}>
           <Pressable
             accessibilityLabel={
@@ -191,9 +163,9 @@ export function DraftListCard({
           >
             <Row style={styles.bookSwitchContent}>
               <Text
-                color={isBookMissing ? 'warningText' : 'default'}
+                color={isBookMissing ? 'warningText' : 'heading'}
                 numberOfLines={1}
-                size="sm"
+                size="md"
                 style={styles.bookName}
                 weight="semibold"
               >
@@ -208,29 +180,7 @@ export function DraftListCard({
             {formatDraftTimestamp(displayTime)}
           </Text>
         </Row>
-        <Text
-          color={isFailed ? 'errorText' : 'tertiary'}
-          size="xs"
-          style={styles.progress}
-        >
-          {progressText}
-        </Text>
-      </Row>
-
-      {showSummary || showImage ? (
-        <Row align="start" gap="small" style={styles.summaryRow}>
-          {showSummary ? (
-            <Text
-              color="secondary"
-              numberOfLines={2}
-              size="xs"
-              style={styles.summaryText}
-            >
-              {draft.agentSummary}
-            </Text>
-          ) : (
-            <Column style={styles.summaryText} />
-          )}
+        <Row align="center" gap="small" style={styles.cardMetaRight}>
           {showImage ? (
             <Pressable
               hitSlop={IMAGE_BUTTON_HIT_SLOP}
@@ -246,8 +196,15 @@ export function DraftListCard({
               </Text>
             </Pressable>
           ) : null}
+          <Text
+            color={isFailed ? 'errorText' : 'tertiary'}
+            size="xs"
+            style={styles.progress}
+          >
+            {progressText}
+          </Text>
         </Row>
-      ) : null}
+      </Row>
 
       {isFailed ? (
         <Text color="secondary" numberOfLines={2} size="sm">
@@ -255,13 +212,7 @@ export function DraftListCard({
         </Text>
       ) : null}
 
-      {isGenerating ? (
-        progress.parts.length > 0 ? (
-          <DraftAgentStream parts={progress.parts} />
-        ) : (
-          <Loading size="small" />
-        )
-      ) : null}
+      {isGenerating ? <Loading size="small" /> : null}
 
       {isPending ? (
         <Column style={styles.items}>
@@ -280,6 +231,7 @@ export function DraftListCard({
               onConfirm={() => onConfirm(index)}
               onEdit={() => onEdit(index)}
               onEditAmount={() => onEditAmount(index)}
+              onEditAsset={role => onEditAsset(index, role)}
               onEditTags={() => onEditTags(index)}
               onEditTime={() => onEditTime(index)}
               onEditType={() => onEditType(index)}
@@ -292,7 +244,7 @@ export function DraftListCard({
       ) : null}
 
       {showTotals ? (
-        <Row align="baseline" justify="between" style={styles.totalRow}>
+        <Row align="baseline" style={styles.totalRow}>
           <Row align="baseline" style={styles.totalItems}>
             {totalNodes.length > 0 ? (
               totalNodes
@@ -302,11 +254,6 @@ export function DraftListCard({
               </Text>
             )}
           </Row>
-          {pendingNotes.length > 0 ? (
-            <Text color="warningText" numberOfLines={1} size="xs">
-              {`另有 ${pendingNotes.join(' · ')}`}
-            </Text>
-          ) : null}
         </Row>
       ) : null}
 

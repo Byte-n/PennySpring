@@ -60,6 +60,7 @@ import {
   deleteDraftImageIfConfirmed,
 } from '../../../features/quickBookDraft/deleteDraftImages';
 import { getDraftErrorMessage } from '../../../features/quickBookDraft/errorMessage';
+import { seedPreviewDrafts } from '../../../features/quickBookDraft/previewDrafts';
 import { reconcileInterruptedQuickBookDrafts } from '../../../features/quickBookDraft/reconcileInterruptedDrafts';
 import {
   formatDraftBookSwitchMessage,
@@ -75,6 +76,8 @@ import {
 import { bumpRecordVersion } from '../../../stores/syncVersionStore';
 import { getPhosphorIconComponent } from '../../../constants/typeIconTree';
 import { withTimeout } from '../../../utils/withTimeout';
+import { filterTransferAssets } from '../../addRecord/addRecordDraft';
+import { DraftAssetPicker } from './draft/DraftAssetPicker';
 import { DraftBookPicker } from './draft/DraftBookPicker';
 import { DraftListCard } from './draft/DraftListCard';
 import { DraftTypePicker } from './draft/DraftTypePicker';
@@ -95,8 +98,15 @@ interface DraftEditTarget {
   itemIndex: number;
 }
 
+type DraftAssetRole = 'from' | 'to';
+
+interface DraftAssetEditTarget extends DraftEditTarget {
+  role: DraftAssetRole;
+}
+
 const EMPTY_TYPE_MAP: ReadonlyMap<number, TypeRow> = new Map();
 const EMPTY_ASSET_MAP: ReadonlyMap<number, AssetRow> = new Map();
+const EMPTY_ASSETS: readonly AssetRow[] = [];
 const EMPTY_BOOK_OPTIONS: DraftBookOption[] = [];
 const EMPTY_DATA: DraftTabData = {
   drafts: [],
@@ -181,7 +191,10 @@ export function DraftTabScreen(): React.ReactElement {
   const currentBook = useBookStore(state => state.currentBook);
   const currentBookRef = useBookStore(state => state.currentBookRef);
   const [retryingId, setRetryingId] = useState<string | null>(null);
-  const [busyDraftId, setBusyDraftId] = useState<string | null>(null);
+  // 忙碌状态按草稿维度记录，避免一笔草稿的写入影响其他草稿的按钮状态。
+  const [busyDraftIds, setBusyDraftIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [confirming, setConfirming] = useState<DraftEditTarget | null>(null);
   const [tagEdit, setTagEdit] = useState<DraftEditTarget | null>(null);
   const [tagDraftIds, setTagDraftIds] = useState<number[]>([]);
@@ -190,9 +203,11 @@ export function DraftTabScreen(): React.ReactElement {
   const [amountExpression, setAmountExpression] = useState('');
   const [timeEdit, setTimeEdit] = useState<DraftEditTarget | null>(null);
   const [timeDraft, setTimeDraft] = useState(() => new Date());
+  const [assetEdit, setAssetEdit] = useState<DraftAssetEditTarget | null>(null);
   const [discardTarget, setDiscardTarget] =
     useState<QuickBookDraftRecord | null>(null);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [isSeedingPreview, setIsSeedingPreview] = useState(false);
   const [bookPickerDraftId, setBookPickerDraftId] = useState<string | null>(
     null,
   );
@@ -306,6 +321,44 @@ export function DraftTabScreen(): React.ReactElement {
     timeEditDraft && timeEdit
       ? timeEditDraft.items[timeEdit.itemIndex]
       : undefined;
+  const assetEditItem =
+    assetEdit === null
+      ? undefined
+      : findEditItem(drafts, assetEdit)?.items[assetEdit.itemIndex];
+  const assetEditType =
+    assetEditItem === undefined
+      ? undefined
+      : data?.types.get(assetEditItem.typeId);
+  const assetEditIsTransfer =
+    assetEditType?.typeCategory === RECORD_TYPE_CATEGORY.transfer;
+  const assetPickerAssets = useMemo(() => {
+    if (assetEdit === null || assetEditItem === undefined) {
+      return EMPTY_ASSETS;
+    }
+    const rows = Array.from((data?.assets ?? EMPTY_ASSET_MAP).values());
+    if (assetEditIsTransfer && assetEditType !== undefined) {
+      return filterTransferAssets(rows, assetEditType, assetEdit.role);
+    }
+    return rows.filter(asset => asset.invisible !== VISIBILITY.hidden);
+  }, [
+    assetEdit,
+    assetEditItem,
+    assetEditIsTransfer,
+    assetEditType,
+    data?.assets,
+  ]);
+  const assetPickerValue =
+    assetEditItem === undefined
+      ? 0
+      : assetEdit?.role === 'to'
+        ? assetEditItem.intoAssetId
+        : assetEditItem.assetId;
+  const assetPickerDisabledId =
+    assetEditItem === undefined || !assetEditIsTransfer
+      ? 0
+      : assetEdit?.role === 'to'
+        ? assetEditItem.assetId
+        : assetEditItem.intoAssetId;
 
   const replaceItem = useCallback(
     (
@@ -334,16 +387,31 @@ export function DraftTabScreen(): React.ReactElement {
     [mutate],
   );
 
+  const markDraftBusy = useCallback((draftId: string, busy: boolean): void => {
+    setBusyDraftIds(current => {
+      if (current.has(draftId) === busy) {
+        return current;
+      }
+      const next = new Set(current);
+      if (busy) {
+        next.add(draftId);
+      } else {
+        next.delete(draftId);
+      }
+      return next;
+    });
+  }, []);
+
   const applyItemPatch = useCallback(
     async (
       draft: QuickBookDraftRecord,
       itemIndex: number,
       patch: QuickBookDraftItemPatch,
     ): Promise<void> => {
-      if (busyDraftId !== null) {
+      if (busyDraftIds.has(draft.id)) {
         return;
       }
-      setBusyDraftId(draft.id);
+      markDraftBusy(draft.id, true);
       try {
         const updatedItem = await quickBookDraftCache.updateItem(
           draft.id,
@@ -360,10 +428,10 @@ export function DraftTabScreen(): React.ReactElement {
           status: 'error',
         });
       } finally {
-        setBusyDraftId(null);
+        markDraftBusy(draft.id, false);
       }
     },
-    [busyDraftId, replaceItem, toast],
+    [busyDraftIds, markDraftBusy, replaceItem, toast],
   );
 
   const handleRetry = useCallback(
@@ -555,6 +623,38 @@ export function DraftTabScreen(): React.ReactElement {
     [applyItemPatch, drafts, timeEdit],
   );
 
+  const handleEditAsset = useCallback(
+    (
+      draft: QuickBookDraftRecord,
+      itemIndex: number,
+      role: DraftAssetRole,
+    ): void => {
+      setAssetEdit({ draftId: draft.id, itemIndex, role });
+    },
+    [],
+  );
+
+  const handleSelectAsset = useCallback(
+    (asset: AssetRow): void => {
+      if (assetEdit === null) {
+        return;
+      }
+      const draft = drafts.find(item => item.id === assetEdit.draftId);
+      if (draft === undefined) {
+        return;
+      }
+      applyItemPatch(
+        draft,
+        assetEdit.itemIndex,
+        assetEdit.role === 'to'
+          ? { intoAssetId: asset.id, intoAssetName: asset.name }
+          : { assetId: asset.id, assetName: asset.name },
+      ).catch(() => undefined);
+      setAssetEdit(null);
+    },
+    [assetEdit, applyItemPatch, drafts],
+  );
+
   const handleToggleAttach = useCallback(
     (draft: QuickBookDraftRecord, itemIndex: number, next: boolean): void => {
       applyItemPatch(draft, itemIndex, { attachImage: next }).catch(
@@ -566,7 +666,11 @@ export function DraftTabScreen(): React.ReactElement {
 
   const handleConfirmItem = useCallback(
     async (draft: QuickBookDraftRecord, itemIndex: number): Promise<void> => {
-      if (busyDraftId !== null || confirming !== null || data === undefined) {
+      if (
+        busyDraftIds.has(draft.id) ||
+        confirming !== null ||
+        data === undefined
+      ) {
         return;
       }
       const item = draft.items[itemIndex];
@@ -596,7 +700,7 @@ export function DraftTabScreen(): React.ReactElement {
         return;
       }
 
-      setBusyDraftId(draft.id);
+      markDraftBusy(draft.id, true);
       setConfirming({ draftId: draft.id, itemIndex });
       try {
         const input = buildDraftConfirmInput({
@@ -620,6 +724,7 @@ export function DraftTabScreen(): React.ReactElement {
         setTypeEdit(null);
         setAmountEdit(null);
         setTimeEdit(null);
+        setAssetEdit(null);
         await refresh();
         toast.show({
           messageText: `已记账：${type.name} ${formatDraftAmount(
@@ -635,11 +740,11 @@ export function DraftTabScreen(): React.ReactElement {
           status: 'error',
         });
       } finally {
-        setBusyDraftId(null);
+        markDraftBusy(draft.id, false);
         setConfirming(null);
       }
     },
-    [busyDraftId, confirming, data, refresh, toast],
+    [busyDraftIds, confirming, data, markDraftBusy, refresh, toast],
   );
 
   const handleOpenForm = useCallback(
@@ -674,6 +779,46 @@ export function DraftTabScreen(): React.ReactElement {
       setIsDiscarding(false);
     }
   }, [discardTarget, isDiscarding, refresh, toast]);
+
+  const handleSeedPreview = useCallback((): void => {
+    if (target === null || data === undefined || isSeedingPreview) {
+      return;
+    }
+    setIsSeedingPreview(true);
+    seedPreviewDrafts({
+      target,
+      types: Array.from((data?.types ?? EMPTY_TYPE_MAP).values()),
+      assets: Array.from((data?.assets ?? EMPTY_ASSET_MAP).values()),
+      tags: data?.tags ?? [],
+    })
+      .then(({ createdCount, skippedCount }) => {
+        bumpDraftVersion();
+        refresh();
+        toast.show({
+          messageText:
+            skippedCount > 0
+              ? `已生成 ${createdCount} 个示例草稿，${skippedCount} 个已确认示例被跳过`
+              : `已生成 ${createdCount} 个示例草稿`,
+        });
+      })
+      .catch(seedError => {
+        toast.show({
+          messageText: getDraftErrorMessage(seedError, '生成示例草稿失败'),
+          status: 'error',
+        });
+      })
+      .finally(() => {
+        setIsSeedingPreview(false);
+      });
+  }, [
+    data?.assets,
+    data?.tags,
+    data?.types,
+    isSeedingPreview,
+    refresh,
+    target,
+    toast,
+  ]);
 
   const renderBody = (): React.ReactElement => {
     if (currentBookRef === null || target === null) {
@@ -728,7 +873,7 @@ export function DraftTabScreen(): React.ReactElement {
           const bookName =
             draft.target.bookName || currentBook?.name || MISSING_BOOK_NAME;
           const isBookMissing = !(data?.isBookAvailable ?? false);
-          const isBusy = busyDraftId !== null || retryingId === draft.id;
+          const isBusy = busyDraftIds.has(draft.id) || retryingId === draft.id;
           return (
             <DraftListCard
               assetMap={data?.assets ?? EMPTY_ASSET_MAP}
@@ -749,6 +894,9 @@ export function DraftTabScreen(): React.ReactElement {
               onDiscard={() => setDiscardTarget(draft)}
               onEdit={itemIndex => handleOpenForm(draft, itemIndex)}
               onEditAmount={itemIndex => handleEditAmount(draft, itemIndex)}
+              onEditAsset={(itemIndex, role) =>
+                handleEditAsset(draft, itemIndex, role)
+              }
               onEditTags={itemIndex => handleEditTags(draft, itemIndex)}
               onEditTime={itemIndex => handleEditTime(draft, itemIndex)}
               onEditType={itemIndex => handleEditType(draft, itemIndex)}
@@ -783,6 +931,24 @@ export function DraftTabScreen(): React.ReactElement {
           <RefreshControl refreshing={loading} onRefresh={refresh} />
         }
       >
+        {__DEV__ ? (
+          <Row align="center" justify="between" style={styles.summary}>
+            <Text color="tertiary" size="xs">
+              开发预览：写入覆盖各状态的示例草稿
+            </Text>
+            <Button
+              disabled={
+                isSeedingPreview || target === null || data === undefined
+              }
+              loading={isSeedingPreview}
+              onPress={handleSeedPreview}
+              size="small"
+              type="text"
+            >
+              示例草稿
+            </Button>
+          </Row>
+        ) : null}
         {renderBody()}
       </ScrollView>
       <TagPicker
@@ -811,6 +977,21 @@ export function DraftTabScreen(): React.ReactElement {
         open={typeEdit !== null && typeEditItem !== undefined}
         types={typeRows}
         value={typePickerValue}
+      />
+      <DraftAssetPicker
+        assets={assetPickerAssets}
+        disabledAssetId={assetPickerDisabledId}
+        onCancel={() => setAssetEdit(null)}
+        onSelect={handleSelectAsset}
+        open={assetEdit !== null && assetEditItem !== undefined}
+        titleText={
+          assetEdit?.role === 'to'
+            ? '选择转入资产'
+            : assetEditIsTransfer
+              ? '选择转出资产'
+              : '选择资产'
+        }
+        value={assetPickerValue}
       />
       <CalculatorInput.Popup
         onChange={setAmountExpression}
