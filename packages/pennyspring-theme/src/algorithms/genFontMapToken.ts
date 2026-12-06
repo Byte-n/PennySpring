@@ -18,14 +18,13 @@ export function genFontMapToken(base: number): Record<string, number> {
   const fontSizeHeading4 = fontSizes[3];
   const fontSizeHeading5 = fontSizes[2];
 
-  // 行高公式从 ant-design 原版 (fontSize + 8) 调整为 (fontSize + 10)：
-  // 中文字符视觉密度高于拉丁字符，+8 在 16px 正文下行高=1.5 偏紧；
-  // +10 在 16px 下行高≈ 1.625，20px 下≈ 1.5，更靠近中文阅读舒适区。
+  // 行高 = 字号 + 固定像素：正文/辅助档收紧到 +4，标题维持原有的 +10 不变。
   // 输出为像素值，可直接用于 RN lineHeight 样式。
-  const lineHeightXSRatio = (((fontSizeXS + 8) / fontSizeXS) * 1000) / 1000; // xs 使用更紧凑的 +8
-  const lineHeightSMRatio = (((fontSizeSM + 10) / fontSizeSM) * 1000) / 1000;
-  const lineHeightRatio = (((fontSize + 10) / fontSize) * 1000) / 1000;
-  const lineHeightLGRatio = (((fontSizeLG + 10) / fontSizeLG) * 1000) / 1000;
+  const lineHeightXSRatio = (((fontSizeXS + 4) / fontSizeXS) * 1000) / 1000;
+  const lineHeightSMRatio = (((fontSizeSM + 4) / fontSizeSM) * 1000) / 1000;
+  const lineHeightRatio = (((fontSize + 4) / fontSize) * 1000) / 1000;
+  const lineHeightLGRatio = (((fontSizeLG + 4) / fontSizeLG) * 1000) / 1000;
+  const lineHeightXLRatio = (((fontSizeXL + 4) / fontSizeXL) * 1000) / 1000;
   const lineHeightHeading1Ratio =
     (((fontSizeHeading1 + 10) / fontSizeHeading1) * 1000) / 1000;
   const lineHeightHeading2Ratio =
@@ -41,7 +40,7 @@ export function genFontMapToken(base: number): Record<string, number> {
   const lineHeightSM = round(lineHeightSMRatio * fontSizeSM);
   const lineHeight = round(lineHeightRatio * fontSize);
   const lineHeightLG = round(lineHeightLGRatio * fontSizeLG);
-  const lineHeightXL = round(lineHeightHeading4Ratio * fontSizeXL);
+  const lineHeightXL = round(lineHeightXLRatio * fontSizeXL);
   const lineHeightHeading1 = round(lineHeightHeading1Ratio * fontSizeHeading1);
   const lineHeightHeading2 = round(lineHeightHeading2Ratio * fontSizeHeading2);
   const lineHeightHeading3 = round(lineHeightHeading3Ratio * fontSizeHeading3);

@@ -78,7 +78,7 @@ const sakura = themePresets.find(preset => preset.value === 'kaori');
 | `fontSize`           | `14`                          | `16`                                                      | iOS HIG / Material 移动端正文最小 16                                             |
 | `controlHeight`      | `32`                          | `44`                                                      | Apple HIG 最小触控目标 44×44                                                     |
 | `borderRadius`       | `6`                           | `8`                                                       | 现代移动端 UI 基准圆角                                                           |
-| 行高公式             | `(fontSize + 8) / fontSize`   | `(fontSize + 10) / fontSize`                              | 中文视觉密度高于拉丁，+8 在 16px 下=1.5 偏紧                                     |
+| 行高公式             | `(fontSize + 8) / fontSize`   | 正文/辅助 `(fontSize + 4) / fontSize`，标题维持 `+10`     | 正文更紧凑；标题保持原行高，避免大字号行高过紧                                   |
 | `boxShadow`          | offset=6 blur=16 opacity=0.08 | offset=4 blur=12 opacity=0.06                             | iOS 无 spread 扩散，比 CSS 更硬更集中，需柔化                                    |
 | `boxShadowSecondary` | offset=3 blur=6 opacity=0.06  | offset=2 blur=8 opacity=0.04                              | 同上                                                                             |
 | `boxShadowTertiary`  | offset=1 blur=2 opacity=0.03  | offset=1 blur=4 opacity=0.02                              | 同上                                                                             |

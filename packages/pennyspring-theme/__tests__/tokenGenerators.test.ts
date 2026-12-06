@@ -500,16 +500,16 @@ describe('genFontMapToken', () => {
     expect(fonts.fontSizeHeading4).toBeGreaterThan(fonts.fontSizeHeading5);
   });
 
-  it('line heights are pixel values derived from (fontSize + 10) formula', () => {
+  it('non-heading line heights use the tightened (fontSize + 4) formula', () => {
     const fonts = genFontMapToken(16);
-    // fontSize=16 → lineHeight = 16 + 10 = 26
-    expect(fonts.lineHeight).toBe(26);
-    // fontSizeSM=14 → lineHeightSM = 14 + 10 = 24
-    expect(fonts.lineHeightSM).toBe(24);
-    // fontSizeLG=18 → lineHeightLG = 18 + 10 = 28
-    expect(fonts.lineHeightLG).toBe(28);
-    // fontSizeXL=22, same as fontSizeHeading4 → lineHeightXL = 22 + 10 = 32
-    expect(fonts.lineHeightXL).toBe(32);
+    // fontSize=16 → lineHeight = 16 + 4 = 20
+    expect(fonts.lineHeight).toBe(20);
+    // fontSizeSM=14 → lineHeightSM = 14 + 4 = 18
+    expect(fonts.lineHeightSM).toBe(18);
+    // fontSizeLG=18 → lineHeightLG = 18 + 4 = 22
+    expect(fonts.lineHeightLG).toBe(22);
+    // fontSizeXL=22 → lineHeightXL = 22 + 4 = 26
+    expect(fonts.lineHeightXL).toBe(26);
     // All line heights are integers (pixels)
     expect(Number.isInteger(fonts.lineHeight)).toBe(true);
     expect(Number.isInteger(fonts.lineHeightSM)).toBe(true);
