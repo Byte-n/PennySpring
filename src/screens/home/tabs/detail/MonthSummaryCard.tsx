@@ -35,6 +35,7 @@ const useStyles = createUseSheetStyle(token => ({
   },
   amount: { marginTop: token.marginXXS },
   amountInteger: { fontVariant: ['tabular-nums'] },
+  amountAffix: { lineHeight: token.lineHeightHeading2 },
   headerActions: { alignItems: 'center', flexShrink: 0, gap: token.marginXS },
   chartWrap: { width: '100%' },
   statRow: { gap: token.marginXS },
@@ -184,7 +185,12 @@ export function MonthSummaryCard({
                 '••••'
               ) : (
                 <>
-                  <Text size="sm" weight="semibold" color="error">
+                  <Text
+                    size="sm"
+                    weight="semibold"
+                    color="error"
+                    style={styles.amountAffix}
+                  >
                     ¥
                   </Text>
                   <Text
@@ -195,7 +201,12 @@ export function MonthSummaryCard({
                   >
                     {expense.integer}
                   </Text>
-                  <Text size="sm" weight="semibold" color="error">
+                  <Text
+                    size="sm"
+                    weight="semibold"
+                    color="error"
+                    style={styles.amountAffix}
+                  >
                     .{expense.decimal}
                   </Text>
                 </>
