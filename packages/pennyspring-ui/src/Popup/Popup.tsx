@@ -149,26 +149,21 @@ export function Popup({
 
   const durationEnter = theme.token.motionDurationMid;
   const durationExit = theme.token.motionDurationMid;
-  const easeEnterArray: [number, number, number, number] = [
-    ...theme.token.motionEaseOut,
-  ];
-  const easeExitArray: [number, number, number, number] = [
-    ...theme.token.motionEaseOut,
-  ];
+  const motionEaseOut = theme.token.motionEaseOut;
 
   useEffect(() => {
     if (isOpen) {
       setMounted(true);
       animProgress.value = withTiming(1, {
         duration: durationEnter,
-        easing: Easing.bezier(...easeEnterArray),
+        easing: Easing.bezier(...motionEaseOut),
       });
     } else if (mounted) {
       animProgress.value = withTiming(
         0,
         {
           duration: durationExit,
-          easing: Easing.bezier(...easeExitArray),
+          easing: Easing.bezier(...motionEaseOut),
         },
         finished => {
           if (finished) {
@@ -183,8 +178,7 @@ export function Popup({
     animProgress,
     durationEnter,
     durationExit,
-    easeEnterArray,
-    easeExitArray,
+    motionEaseOut,
   ]);
 
   const maskAnimatedStyle = useAnimatedStyle(() => {

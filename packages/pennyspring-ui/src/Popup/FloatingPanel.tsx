@@ -1,5 +1,5 @@
 import type { ComponentSize } from '../shares/types';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Keyboard,
   Platform,
@@ -20,6 +20,7 @@ import { useTheme } from '@pennyspring/theme';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   Easing,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -47,7 +48,6 @@ const CLOSE_BUTTON_HIT_SLOP = 4;
 interface FloatingPanelStyleOptions {
   hasFooter: boolean;
   hasHeader: boolean;
-  panelHeight: number;
   position: PopupFloatingPanelPosition;
   size: ComponentSize;
 }
@@ -61,6 +61,8 @@ const PERCENT_HEIGHT_UNIT = '%';
 const PERCENT_HEIGHT_RATIO = 100;
 
 function clamp(value: number, min: number, max: number): number {
+  'worklet';
+
   if (value < min) {
     return min;
   }
@@ -143,13 +145,7 @@ function resolveHeightValue(
 const useStyles = createUseSheetStyle(
   (
     token,
-    {
-      hasFooter,
-      hasHeader,
-      panelHeight,
-      position,
-      size,
-    }: FloatingPanelStyleOptions,
+    { hasFooter, hasHeader, position, size }: FloatingPanelStyleOptions,
   ) => {
     const sizeConfig = getFloatingPanelSizeConfig(size);
     const actionGap = sizeConfig.actionGap(token);
@@ -158,7 +154,6 @@ const useStyles = createUseSheetStyle(
     const sectionPadding = sizeConfig.sectionPadding(token);
     return {
       popupBody: {
-        height: panelHeight,
         padding: 0,
       },
       root: {
@@ -241,35 +236,6 @@ const useStyles = createUseSheetStyle(
     };
   },
 );
-
-function createDragGesture(
-  onBegin: () => void,
-  onUpdate: (translationY: number) => void,
-): ReturnType<typeof Gesture.Pan> | undefined {
-  const panGestureFactory = Gesture?.Pan;
-
-  if (typeof panGestureFactory !== 'function') {
-    return undefined;
-  }
-
-  return panGestureFactory()
-    .runOnJS(true)
-    .onBegin(onBegin)
-    .onUpdate(event => {
-      onUpdate(event.translationY);
-    });
-}
-
-function getResponderTranslationY(gestureState?: {
-  dy?: number;
-  translationY?: number;
-}): number {
-  if (gestureState?.translationY !== undefined) {
-    return gestureState.translationY;
-  }
-
-  return gestureState?.dy ?? 0;
-}
 
 function resolveKeyboardHeight(event: KeyboardEvent): number {
   const height = event.endCoordinates?.height ?? 0;
@@ -628,7 +594,6 @@ export function FloatingPanel({
   const tokenStyles = useStyles({
     hasFooter: willRenderFooter,
     hasHeader: willRenderHeader,
-    panelHeight: normalizedPanelHeight,
     position: resolvedPosition,
     size: resolvedSize,
   });
@@ -652,47 +617,56 @@ export function FloatingPanel({
     token.motionEaseOut,
   ]);
 
-  const dragStartHeightRef = useRef(normalizedPanelHeight);
+  const panelHeightShared = useSharedValue(normalizedPanelHeight);
+  const dragStartHeightShared = useSharedValue(normalizedPanelHeight);
+  const panelHeightAnimatedStyle = useAnimatedStyle(() => ({
+    height: panelHeightShared.value,
+  }));
+  const panelBodyStyle =
+    panelHeightAnimatedStyle as unknown as StyleProp<ViewStyle>;
+
+  useEffect(() => {
+    panelHeightShared.value = normalizedPanelHeight;
+  }, [normalizedPanelHeight, panelHeightShared]);
+
+  const commitPanelHeight = useCallback(
+    (nextHeight: number) => {
+      setPanelHeight(clamp(nextHeight, resolvedMinHeight, resolvedMaxHeight));
+    },
+    [resolvedMaxHeight, resolvedMinHeight, setPanelHeight],
+  );
 
   const direction = resolvedPosition === 'bottom' ? 1 : -1;
 
-  function handleGestureBegin(): void {
-    dragStartHeightRef.current = normalizedPanelHeight;
-  }
+  const dragGesture = useMemo(() => {
+    const panGestureFactory = Gesture?.Pan;
 
-  function handleGestureUpdate(translationY: number): void {
-    const nextHeight = clamp(
-      dragStartHeightRef.current - translationY * direction,
-      resolvedMinHeight,
-      resolvedMaxHeight,
-    );
+    if (typeof panGestureFactory !== 'function') {
+      return undefined;
+    }
 
-    setPanelHeight(nextHeight);
-  }
-
-  function handleResponderGrant(): void {
-    handleGestureBegin();
-  }
-
-  function handleResponderMove(
-    _event: unknown,
-    gestureState?: {
-      dy?: number;
-      translationY?: number;
-    },
-  ): void {
-    handleGestureUpdate(getResponderTranslationY(gestureState));
-  }
-
-  function handleResponderRelease(
-    _event: unknown,
-    gestureState?: {
-      dy?: number;
-      translationY?: number;
-    },
-  ): void {
-    handleGestureUpdate(getResponderTranslationY(gestureState));
-  }
+    return panGestureFactory()
+      .onBegin(() => {
+        dragStartHeightShared.value = panelHeightShared.value;
+      })
+      .onUpdate(event => {
+        panelHeightShared.value = clamp(
+          dragStartHeightShared.value - event.translationY * direction,
+          resolvedMinHeight,
+          resolvedMaxHeight,
+        );
+      })
+      .onEnd(() => {
+        runOnJS(commitPanelHeight)(panelHeightShared.value);
+      });
+  }, [
+    commitPanelHeight,
+    direction,
+    dragStartHeightShared,
+    panelHeightShared,
+    resolvedMaxHeight,
+    resolvedMinHeight,
+  ]);
 
   function closePanel(): void {
     setResolvedOpen(false);
@@ -722,16 +696,8 @@ export function FloatingPanel({
     }
   }
 
-  const dragGesture = createDragGesture(
-    handleGestureBegin,
-    handleGestureUpdate,
-  );
-
   const handleContent = (
-    <Pressable
-      onResponderGrant={handleResponderGrant}
-      onResponderMove={handleResponderMove}
-      onResponderRelease={handleResponderRelease}
+    <View
       style={[tokenStyles.handle, styles?.handle]}
       testID="floating-panel-handle"
     >
@@ -740,7 +706,7 @@ export function FloatingPanel({
         style={[tokenStyles.handleIndicator, styles?.handleIndicator]}
         testID="floating-panel-handle-indicator"
       />
-    </Pressable>
+    </View>
   );
 
   const handleNode = dragGesture ? (
@@ -810,7 +776,7 @@ export function FloatingPanel({
       position={resolvedPosition}
       style={popupLayoutStyle}
       styles={{
-        body: [tokenStyles.popupBody, styles?.body],
+        body: [tokenStyles.popupBody, panelBodyStyle, styles?.body],
         mask: styles?.mask,
       }}
     >

@@ -14,6 +14,53 @@ import renderer, { act } from 'react-test-renderer';
 import { Button } from '../src/Button';
 import { Popup } from '../src/Popup';
 
+type MockPanHandlers = {
+  onBegin?: () => void;
+  onUpdate?: (event: { translationY: number }) => void;
+  onEnd?: () => void;
+};
+
+const mockPanHandlers: MockPanHandlers = {};
+
+jest.mock('react-native-gesture-handler', () => {
+  const ReactLocal = require('react');
+
+  const createPanGesture = () => {
+    const gesture = {
+      runOnJS: () => gesture,
+      enabled: () => gesture,
+      onBegin: (handler: () => void) => {
+        mockPanHandlers.onBegin = handler;
+        return gesture;
+      },
+      onUpdate: (handler: (event: { translationY: number }) => void) => {
+        mockPanHandlers.onUpdate = handler;
+        return gesture;
+      },
+      onEnd: (handler: () => void) => {
+        mockPanHandlers.onEnd = handler;
+        return gesture;
+      },
+    };
+
+    return gesture;
+  };
+
+  return {
+    Gesture: { Pan: createPanGesture },
+    GestureDetector: ({ children }: { children: React.ReactNode }) =>
+      ReactLocal.createElement(ReactLocal.Fragment, undefined, children),
+  };
+});
+
+function dragHandle(translationY: number): void {
+  act(() => {
+    mockPanHandlers.onBegin?.();
+    mockPanHandlers.onUpdate?.({ translationY });
+    mockPanHandlers.onEnd?.();
+  });
+}
+
 type KeyboardHandler = (event: {
   endCoordinates?: {
     height?: number;
@@ -59,6 +106,9 @@ describe('Popup.FloatingPanel', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks();
+    mockPanHandlers.onBegin = undefined;
+    mockPanHandlers.onUpdate = undefined;
+    mockPanHandlers.onEnd = undefined;
   });
 
   it('places the drag handle at top for bottom position', () => {
@@ -280,32 +330,61 @@ describe('Popup.FloatingPanel', () => {
     );
   });
 
-  it('uses the height prop as a resizable initial height', () => {
+  it('keeps the committed height while dragging and commits it on release', () => {
+    const onChange = jest.fn();
     let testRenderer: renderer.ReactTestRenderer;
 
     act(() => {
       testRenderer = renderer.create(
-        <Popup.FloatingPanel defaultOpen height={320}>
+        <Popup.FloatingPanel defaultOpen height={320} onChange={onChange}>
           <RNText>content</RNText>
         </Popup.FloatingPanel>,
       );
     });
 
-    const handle = testRenderer!.root.findByProps({
-      testID: 'floating-panel-handle',
+    act(() => {
+      mockPanHandlers.onBegin?.();
+      mockPanHandlers.onUpdate?.({ translationY: -100 });
     });
 
+    const draggingStyle = StyleSheet.flatten(
+      testRenderer!.root.findByProps({ testID: 'popup-body' }).props.style,
+    );
+
+    expect(draggingStyle.height).toBe(320);
+    expect(onChange).not.toHaveBeenCalled();
+
     act(() => {
-      handle.props.onResponderGrant();
-      handle.props.onResponderMove(undefined, { dy: -100 });
+      mockPanHandlers.onEnd?.();
     });
+
+    const releasedStyle = StyleSheet.flatten(
+      testRenderer!.root.findByProps({ testID: 'popup-body' }).props.style,
+    );
+
+    expect(releasedStyle.height).toBe(420);
+    expect(onChange).toHaveBeenCalledWith(420);
+  });
+
+  it('clamps the dragged height to maxHeight', () => {
+    let testRenderer: renderer.ReactTestRenderer;
+
+    act(() => {
+      testRenderer = renderer.create(
+        <Popup.FloatingPanel defaultOpen height={320} maxHeight={400}>
+          <RNText>content</RNText>
+        </Popup.FloatingPanel>,
+      );
+    });
+
+    dragHandle(-300);
 
     const popupBody = testRenderer!.root.findByProps({
       testID: 'popup-body',
     });
     const flattenedStyle = StyleSheet.flatten(popupBody.props.style);
 
-    expect(flattenedStyle.height).toBe(420);
+    expect(flattenedStyle.height).toBe(400);
   });
 
   it('resolves percentage height against the viewport height', () => {
@@ -675,12 +754,11 @@ describe('Popup.FloatingPanel', () => {
     expect(JSON.stringify(testRenderer!.toJSON())).toContain('content');
   });
 
-  it('reports height changes via onChange when value is controlled', () => {
+  it('reports the committed height via onChange once when value is controlled', () => {
     const onChange = jest.fn();
-    let testRenderer: renderer.ReactTestRenderer;
 
     act(() => {
-      testRenderer = renderer.create(
+      renderer.create(
         <Popup.FloatingPanel
           defaultOpen
           height={320}
@@ -692,15 +770,18 @@ describe('Popup.FloatingPanel', () => {
       );
     });
 
-    const handle = testRenderer!.root.findByProps({
-      testID: 'floating-panel-handle',
+    act(() => {
+      mockPanHandlers.onBegin?.();
+      mockPanHandlers.onUpdate?.({ translationY: -50 });
     });
+
+    expect(onChange).not.toHaveBeenCalled();
 
     act(() => {
-      handle.props.onResponderGrant();
-      handle.props.onResponderMove(undefined, { dy: -50 });
+      mockPanHandlers.onEnd?.();
     });
 
+    expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(370);
   });
 
