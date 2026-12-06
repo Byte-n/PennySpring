@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, RefreshControl } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRequest } from 'ahooks';
 import {
@@ -79,6 +85,8 @@ export function DetailTabScreen() {
   const [selectedMonth, setSelectedMonth] = useState(() => new Date());
   const [activeFilter, setActiveFilter] = useState<DetailFilter>('all');
   const [isAmountHidden, setIsAmountHidden] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const dayOffsetsRef = useRef(new Map<number, number>());
 
   const dataRange = useMemo(() => {
     const start = new Date(
@@ -181,6 +189,20 @@ export function DetailTabScreen() {
     }
   };
 
+  const handleSelectDay = useCallback(
+    (dayStart: number): void => {
+      if (!groups.some(group => group.dayStart === dayStart)) {
+        return;
+      }
+      const offset = dayOffsetsRef.current.get(dayStart);
+      if (offset === undefined) {
+        return;
+      }
+      scrollRef.current?.scrollTo({ y: offset, animated: true });
+    },
+    [groups],
+  );
+
   const renderBody = () => {
     if (loading) {
       return <Loading variant="block" text="加载中" style={styles.state} />;
@@ -221,7 +243,14 @@ export function DetailTabScreen() {
     }
     // 日期头与卡片必须是 ScrollView 的同级子节点，stickyHeaderIndices 才能按 child 索引命中。
     return groups.flatMap(group => [
-      <DayGroupHeader key={`header-${group.dayStart}`} group={group} />,
+      <View
+        key={`header-${group.dayStart}`}
+        onLayout={event => {
+          dayOffsetsRef.current.set(group.dayStart, event.nativeEvent.layout.y);
+        }}
+      >
+        <DayGroupHeader group={group} />
+      </View>,
       <DayGroupCard
         key={`card-${group.dayStart}`}
         group={group}
@@ -281,6 +310,7 @@ export function DetailTabScreen() {
         </Button>
       </Row>
       <ScrollView
+        ref={scrollRef}
         scrollEnabled
         contentContainerStyle={styles.content}
         stickyHeaderIndices={groups.map(
@@ -297,6 +327,7 @@ export function DetailTabScreen() {
           recordCount={monthViews.length}
           hidden={isAmountHidden}
           onToggleHidden={() => setIsAmountHidden(value => !value)}
+          onSelectDay={handleSelectDay}
           records={records}
         />
         <Row align="center" style={styles.filterRow}>

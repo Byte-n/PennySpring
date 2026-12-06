@@ -1,9 +1,15 @@
-import React, { useMemo } from 'react';
+import React from 'react';
+import { View } from 'react-native';
 import { Button, Card, Column, Row, Text } from '@pennyspring/ui';
 import { createUseSheetStyle, useTheme } from '@pennyspring/ui';
+import type { EChartsOption } from 'echarts';
+
+import { EChartView } from '../../../../component/EChartView';
+import { useMeasuredWidth } from '../../../../component/useMeasuredWidth';
 import {
   filterByMonth,
   formatAmountParts,
+  formatCurrency,
   getElapsedMonthDayCount,
   summarizeCashflow,
   type CashflowItem,
@@ -11,61 +17,49 @@ import {
   type DailyExpenseBar,
 } from './detailData';
 
+const PILL_RADIUS = 999;
+const CHART_HEIGHT = 132;
+const BAR_MAX_WIDTH = 12;
+
 const useStyles = createUseSheetStyle(token => ({
   card: { marginHorizontal: token.padding, marginTop: token.paddingSM },
+  headerRow: { width: '100%' },
+  hero: { flexShrink: 1, minWidth: 0 },
+  monthPill: {
+    alignItems: 'center',
+    backgroundColor: token.colorPrimaryBg,
+    borderRadius: PILL_RADIUS,
+    height: token.controlHeightXS,
+    justifyContent: 'center',
+    paddingHorizontal: token.paddingXS,
+  },
   amount: { marginTop: token.marginXXS },
   amountInteger: { fontVariant: ['tabular-nums'] },
-  chart: { height: token.controlHeightSM },
-  axis: { marginTop: token.marginXXS },
-  split: {
-    borderTopWidth: token.lineWidth,
-    borderTopColor: token.colorSplit,
-    paddingTop: token.paddingSM,
+  headerActions: { alignItems: 'center', flexShrink: 0, gap: token.marginXS },
+  chartWrap: { width: '100%' },
+  statRow: { gap: token.marginXS },
+  statCard: {
+    borderRadius: token.borderRadius,
+    flex: 1,
+    gap: token.marginXXS,
+    minWidth: 0,
+    paddingHorizontal: token.paddingXS,
+    paddingVertical: token.paddingXS,
   },
-  stat: { flex: 1 },
-  splitCell: {
-    borderLeftWidth: token.lineWidth,
-    borderLeftColor: token.colorSplit,
-    paddingLeft: token.paddingSM,
-    marginLeft: token.paddingSM,
+  statIncome: {
+    backgroundColor: token.colorSuccessBg,
   },
+  statBalancePositive: {
+    backgroundColor: token.colorPrimaryBg,
+  },
+  statBalanceNegative: {
+    backgroundColor: token.colorErrorBg,
+  },
+  statAvg: {
+    backgroundColor: token.colorFillQuaternary,
+  },
+  numeric: { fontVariant: ['tabular-nums'] },
 }));
-
-const useBarStyles = createUseSheetStyle(
-  (
-    token,
-    {
-      ratio,
-      isToday,
-      isPlaceholder,
-    }: { ratio: number; isToday: boolean; isPlaceholder: boolean },
-  ) => ({
-    bar: {
-      flex: 1,
-      minWidth: token.sizeXXS,
-      height: Math.max(token.sizeXXS, ratio * token.controlHeightSM),
-      borderRadius: token.borderRadiusXS,
-      backgroundColor: isPlaceholder
-        ? token.colorFillSecondary
-        : isToday
-          ? token.colorPrimary
-          : token.colorPrimaryBgHover,
-    },
-  }),
-);
-
-function SummaryBar({
-  ratio,
-  isToday,
-  isPlaceholder,
-}: {
-  ratio: number;
-  isToday: boolean;
-  isPlaceholder: boolean;
-}) {
-  const styles = useBarStyles({ ratio, isToday, isPlaceholder });
-  return <Column style={styles.bar} />;
-}
 
 interface MonthSummaryCardProps {
   month: Date;
@@ -75,6 +69,7 @@ interface MonthSummaryCardProps {
   hidden: boolean;
   onToggleHidden: () => void;
   records: readonly CashflowItem[];
+  onSelectDay?: (dayStart: number) => void;
 }
 
 export function MonthSummaryCard({
@@ -85,13 +80,18 @@ export function MonthSummaryCard({
   hidden,
   onToggleHidden,
   records,
+  onSelectDay,
 }: MonthSummaryCardProps) {
   const { token } = useTheme();
   const styles = useStyles();
-  const maxExpense = Math.max(...dailyExpenses.map(bar => bar.expense), 1);
+  const { width, onLayout } = useMeasuredWidth();
+  const bars = dailyExpenses;
   const average = summary.expense / getElapsedMonthDayCount(month) || 0;
   const monthLabel = month.formatDateBy('YYYY年M月');
-  const bars = useMemo(() => dailyExpenses.slice(0, 26), [dailyExpenses]);
+  const todayStart = new Date().setHours(0, 0, 0, 0);
+  const isCurrentMonth =
+    month.getMonth() === new Date().getMonth() &&
+    month.getFullYear() === new Date().getFullYear();
   const expense = formatAmountParts(summary.expense);
   const income = formatAmountParts(summary.income);
   const balance = formatAmountParts(summary.balance);
@@ -109,28 +109,84 @@ export function MonthSummaryCard({
       : null;
   const amountText = (parts: { integer: string; decimal: string }) =>
     hidden ? '••••' : `${parts.integer}.${parts.decimal}`;
+
+  const option: EChartsOption = {
+    animation: false,
+    grid: { left: 2, right: 2, top: 8, bottom: 20 },
+    tooltip: {
+      trigger: 'axis',
+      confine: true,
+      valueFormatter: value => formatCurrency(Number(value ?? 0)),
+    },
+    xAxis: {
+      type: 'category',
+      data: bars.map(bar => String(new Date(bar.dayStart).getDate())),
+      axisLine: { lineStyle: { color: token.colorBorderSecondary } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: token.colorTextTertiary,
+        fontFamily: token.fontFamily,
+        fontSize: token.fontSizeXS,
+        interval: 'auto',
+      },
+    },
+    yAxis: { type: 'value', show: false },
+    series: [
+      {
+        type: 'bar',
+        data: bars.map(bar => ({
+          value: bar.expense,
+          itemStyle: {
+            color:
+              bar.dayStart === todayStart
+                ? token.colorError
+                : token.colorErrorBorder,
+          },
+        })),
+        barMaxWidth: BAR_MAX_WIDTH,
+        itemStyle: {
+          borderRadius: [token.borderRadiusXS, token.borderRadiusXS, 0, 0],
+        },
+      },
+    ],
+  };
+
+  const handleDataClick = (dataIndex: number): void => {
+    const bar = bars[dataIndex];
+    if (bar !== undefined) {
+      onSelectDay?.(bar.dayStart);
+    }
+  };
+
   return (
     <Card variant="elevated" style={styles.card}>
       <Column gap="small">
-        <Row align="center" justify="between">
-          <Column gap="small">
-            <Text size="sm" color="secondary">
-              {month.getMonth() === new Date().getMonth() &&
-              month.getFullYear() === new Date().getFullYear()
-                ? '本月'
-                : monthLabel}
-              支出 · {recordCount} 笔
-            </Text>
+        <Row align="center" justify="between" style={styles.headerRow}>
+          <Column gap="small" style={styles.hero}>
+            <Row align="center" gap="small">
+              <Row style={styles.monthPill}>
+                <Text size="xs" color="primaryText" weight="medium">
+                  {isCurrentMonth ? '本月' : monthLabel}
+                </Text>
+              </Row>
+              <Text size="xs" color="tertiary" numberOfLines={1}>
+                {`支出 · ${recordCount} 笔`}
+              </Text>
+            </Row>
             <Text
               size="h2"
               weight="semibold"
               color="error"
+              numberOfLines={1}
               style={styles.amount}
             >
               {hidden ? (
                 '••••'
               ) : (
                 <>
+                  <Text size="sm" weight="semibold" color="error">
+                    ¥
+                  </Text>
                   <Text
                     size="h2"
                     weight="semibold"
@@ -146,12 +202,13 @@ export function MonthSummaryCard({
               )}
             </Text>
           </Column>
-          <Row align="center" gap="small">
+          <Row align="center" gap="small" style={styles.headerActions}>
             <Text
               size="xs"
               color={
                 delta === null ? 'tertiary' : delta <= 0 ? 'success' : 'error'
               }
+              numberOfLines={1}
             >
               {delta === null
                 ? '暂无上月同期数据'
@@ -165,51 +222,66 @@ export function MonthSummaryCard({
             />
           </Row>
         </Row>
-        <Row align="end" gap={token.sizeXXS} style={styles.chart}>
-          {bars.map(bar => (
-            <SummaryBar
-              key={bar.dayStart}
-              ratio={Math.sqrt(bar.expense / maxExpense)}
-              isToday={bar.dayStart === new Date().setHours(0, 0, 0, 0)}
-              isPlaceholder={bar.isPlaceholder}
+        <View style={styles.chartWrap} onLayout={onLayout}>
+          {width > 0 ? (
+            <EChartView
+              option={option}
+              width={width}
+              height={CHART_HEIGHT}
+              onDataClick={handleDataClick}
             />
-          ))}
-        </Row>
-        <Row justify="between" style={styles.axis}>
-          <Text size="xs" color="tertiary">
-            {String(month.getMonth() + 1).padStart(2, '0')}-01
-          </Text>
-          <Text size="xs" color="primary">
-            今天 {String(new Date().getMonth() + 1).padStart(2, '0')}-
-            {String(new Date().getDate()).padStart(2, '0')}
-          </Text>
-        </Row>
-        <Row style={styles.split}>
-          <Column gap="small" style={styles.stat}>
-            <Text size="xs" color="tertiary">
+          ) : null}
+        </View>
+        <Row style={styles.statRow}>
+          <Column style={[styles.statCard, styles.statIncome]}>
+            <Text size="xs" color="successText">
               收入
             </Text>
-            <Text size="sm" weight="semibold" color="success">
+            <Text
+              size="sm"
+              weight="semibold"
+              color="successText"
+              numberOfLines={1}
+              style={styles.numeric}
+            >
               {amountText(income)}
             </Text>
           </Column>
-          <Column gap="small" style={[styles.stat, styles.splitCell]}>
-            <Text size="xs" color="tertiary">
+          <Column
+            style={[
+              styles.statCard,
+              summary.balance >= 0
+                ? styles.statBalancePositive
+                : styles.statBalanceNegative,
+            ]}
+          >
+            <Text
+              size="xs"
+              color={summary.balance >= 0 ? 'primaryText' : 'errorText'}
+            >
               结余
             </Text>
             <Text
               size="sm"
               weight="semibold"
-              color={summary.balance >= 0 ? 'heading' : 'error'}
+              color={summary.balance >= 0 ? 'heading' : 'errorText'}
+              numberOfLines={1}
+              style={styles.numeric}
             >
               {amountText(balance)}
             </Text>
           </Column>
-          <Column gap="small" style={[styles.stat, styles.splitCell]}>
+          <Column style={[styles.statCard, styles.statAvg]}>
             <Text size="xs" color="tertiary">
               日均
             </Text>
-            <Text size="sm" weight="semibold" color="heading">
+            <Text
+              size="sm"
+              weight="semibold"
+              color="heading"
+              numberOfLines={1}
+              style={styles.numeric}
+            >
               {amountText(avg)}
             </Text>
           </Column>
